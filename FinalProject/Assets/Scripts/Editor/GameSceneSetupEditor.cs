@@ -1,0 +1,233 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using FallingDodger.Core;
+using FallingDodger.Player;
+using FallingDodger.Patterns;
+using FallingDodger.UI;
+
+namespace FallingDodger.EditorTools
+{
+    /// <summary>
+    /// 단 한 번의 클릭으로 하이어라키 오브젝트와 인스펙터 연결을 100% 자동 완성해 주는 에디터 도구
+    /// </summary>
+    public static class GameSceneSetupEditor
+    {
+        [MenuItem("Tools/Falling Dodger/🎮 회피 게임 씬 자동 구성 (One-Click Setup)", false, 1)]
+        public static void SetupGameScene()
+        {
+            // 1. 카메라 설정
+            SetupCamera();
+
+            // 2. 우주 배경 배치
+            SetupBackground();
+
+            // 3. 플레이어 우주선 생성 및 컴포넌트 연결
+            GameObject player = SetupPlayer();
+
+            // 4. 스포너 및 운석 스프라이트 연결
+            SetupPatternSpawner();
+
+            // 5. 게임 매니저 및 인게임 HUD 생성
+            SetupGameManager();
+
+            // 씬 변경 사항 저장 표시
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+
+            EditorUtility.DisplayDialog(
+                "구성 완료!",
+                "우주선 회피 게임의 기본 씬 구성이 100% 완료되었습니다!\n\n" +
+                "• 플레이어: Kenney 우주선 + 이동/체력 시스템 장착\n" +
+                "• 장애물: 운석 스프라이트 자동 로드 및 스포너 연결\n" +
+                "• HUD: 체력, 시간, 골드 실시간 표시\n\n" +
+                "지금 바로 상단의 플레이(▶) 버튼을 누르고 방향키(또는 A/D)로 플레이해 보세요!",
+                "확인"
+            );
+        }
+
+        private static void SetupCamera()
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                GameObject camObj = new GameObject("Main Camera");
+                cam = camObj.AddComponent<Camera>();
+                camObj.tag = "MainCamera";
+                camObj.AddComponent<AudioListener>();
+            }
+
+            cam.orthographic = true;
+            cam.orthographicSize = 5f;
+            cam.transform.position = new Vector3(0f, 0f, -10f);
+            cam.backgroundColor = new Color(0.04f, 0.04f, 0.08f, 1f);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+        }
+
+        private static void SetupBackground()
+        {
+            GameObject bgObj = GameObject.Find("Background");
+            if (bgObj == null)
+            {
+                bgObj = new GameObject("Background");
+            }
+
+            SpriteRenderer sr = bgObj.GetComponent<SpriteRenderer>();
+            if (sr == null) sr = bgObj.AddComponent<SpriteRenderer>();
+
+            sr.sortingOrder = -10;
+
+            // 1. 새로 업로드된 1단계 전용 가로 배경(1024x571) 우선 적용
+            string newBgPath = "Assets/Sprites/Backgrounds/Stage1_Background.png";
+            string fallbackJpgPath = "Assets/Sprites/Backgrounds/Stage1_SpaceBackground.jpg";
+            string targetPath = System.IO.File.Exists(newBgPath) ? newBgPath : fallbackJpgPath;
+
+            TextureImporter ti = AssetImporter.GetAtPath(targetPath) as TextureImporter;
+            if (ti != null && ti.textureType != TextureImporterType.Sprite)
+            {
+                ti.textureType = TextureImporterType.Sprite;
+                ti.SaveAndReimport();
+            }
+
+            Sprite bgSprite = AssetDatabase.LoadAssetAtPath<Sprite>(targetPath);
+            if (bgSprite != null)
+            {
+                sr.sprite = bgSprite;
+                sr.drawMode = SpriteDrawMode.Simple;
+
+                // 16:9 화면(높이 10유닛, 가로 약 17.8유닛)을 빈틈없이 덮도록 스케일 계산
+                float spriteHeight = bgSprite.rect.height / bgSprite.pixelsPerUnit;
+                float spriteWidth = bgSprite.rect.width / bgSprite.pixelsPerUnit;
+                float scaleY = 10.5f / spriteHeight;
+                float scaleX = 18.5f / spriteWidth;
+                float finalScale = Mathf.Max(scaleX, scaleY);
+
+                bgObj.transform.localScale = new Vector3(finalScale, finalScale, 1f);
+                bgObj.transform.position = Vector3.zero;
+                return;
+            }
+
+            // 2. Kenney 기본 타일 배경 Fallback
+            Sprite fallbackSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/Backgrounds/darkPurple.png");
+            if (fallbackSprite != null)
+            {
+                sr.sprite = fallbackSprite;
+                sr.drawMode = SpriteDrawMode.Tiled;
+                sr.size = new Vector2(20f, 12f);
+                bgObj.transform.localScale = Vector3.one;
+                bgObj.transform.position = Vector3.zero;
+            }
+        }
+
+        private static GameObject SetupPlayer()
+        {
+            GameObject player = GameObject.FindWithTag("Player");
+            if (player == null)
+            {
+                player = GameObject.Find("Player");
+            }
+            if (player == null)
+            {
+                player = new GameObject("Player");
+            }
+
+            player.tag = "Player";
+            player.transform.position = new Vector3(0f, -3.5f, 0f);
+
+            // 스프라이트 렌더러
+            SpriteRenderer sr = player.GetComponent<SpriteRenderer>();
+            if (sr == null) sr = player.AddComponent<SpriteRenderer>();
+
+            Sprite shipSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue.png");
+            if (shipSprite != null)
+            {
+                sr.sprite = shipSprite;
+            }
+            sr.sortingOrder = 10;
+
+            // 충돌체 (콜라이더)
+            PolygonCollider2D col = player.GetComponent<PolygonCollider2D>();
+            if (col == null)
+            {
+                col = player.AddComponent<PolygonCollider2D>();
+            }
+
+            // 리지드바디2D
+            Rigidbody2D rb = player.GetComponent<Rigidbody2D>();
+            if (rb == null) rb = player.AddComponent<Rigidbody2D>();
+            rb.gravityScale = 0f;
+            rb.constraints = RigidbodyConstraints2D.FreezeRotation;
+
+            // 스탯 및 컨트롤러
+            if (player.GetComponent<PlayerStats>() == null) player.AddComponent<PlayerStats>();
+            if (player.GetComponent<PlayerController>() == null) player.AddComponent<PlayerController>();
+
+            return player;
+        }
+
+        private static void SetupPatternSpawner()
+        {
+            GameObject spawnerObj = GameObject.Find("_PatternSpawner");
+            if (spawnerObj == null)
+            {
+                spawnerObj = new GameObject("_PatternSpawner");
+            }
+
+            StagePatternSpawner spawner = spawnerObj.GetComponent<StagePatternSpawner>();
+            if (spawner == null)
+            {
+                spawner = spawnerObj.AddComponent<StagePatternSpawner>();
+            }
+
+            // 운석 스프라이트 목록 불러오기
+            string[] meteorPaths = new string[]
+            {
+                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_big1.png",
+                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_med1.png",
+                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_small1.png",
+                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_big1.png",
+                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_med1.png"
+            };
+
+            List<Sprite> sprites = new List<Sprite>();
+            foreach (string path in meteorPaths)
+            {
+                Sprite s = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (s != null) sprites.Add(s);
+            }
+
+            // SerializedObject를 통해 프라이빗 리스트에 안전하게 주입
+            SerializedObject so = new SerializedObject(spawner);
+            SerializedProperty prop = so.FindProperty("_meteorSprites");
+            if (prop != null)
+            {
+                prop.ClearArray();
+                for (int i = 0; i < sprites.Count; i++)
+                {
+                    prop.InsertArrayElementAtIndex(i);
+                    prop.GetArrayElementAtIndex(i).objectReferenceValue = sprites[i];
+                }
+                so.ApplyModifiedProperties();
+            }
+        }
+
+        private static void SetupGameManager()
+        {
+            GameObject gmObj = GameObject.Find("_GameManager");
+            if (gmObj == null)
+            {
+                gmObj = new GameObject("_GameManager");
+            }
+
+            if (gmObj.GetComponent<GameManager>() == null)
+            {
+                gmObj.AddComponent<GameManager>();
+            }
+
+            if (gmObj.GetComponent<InGameHUD>() == null)
+            {
+                gmObj.AddComponent<InGameHUD>();
+            }
+        }
+    }
+}
