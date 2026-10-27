@@ -6,7 +6,7 @@ namespace FallingDodger.Obstacles
 {
     /// <summary>
     /// 모든 낙하/패턴 장애물의 기본 추상 클래스
-    /// (1~4단계 모든 패턴 장애물의 공통 동작 및 충돌을 처리합니다)
+    /// (1~4단계 모든 패턴 장애물의 공통 동작, 실시간 크기 성장 및 충돌을 처리합니다)
     /// </summary>
     public abstract class ObstacleBase : MonoBehaviour
     {
@@ -14,7 +14,13 @@ namespace FallingDodger.Obstacles
         [SerializeField] protected float _speed = 5f;
         [SerializeField] protected int _damage = 1;
         [SerializeField] protected Vector2 _direction = Vector2.down;
-        [SerializeField] protected float _destroyThreshold = 1.5f;
+        [SerializeField] protected float _destroyThreshold = 2.0f;
+
+        [Header("크기 성장 (2, 4단계 사양)")]
+        [Tooltip("초당 크기 증가율")]
+        [SerializeField] protected float _growthRate = 0f;
+        [Tooltip("최대 확대 배율")]
+        [SerializeField] protected float _maxScale = 3.5f;
 
         protected bool _isActive = true;
 
@@ -41,12 +47,28 @@ namespace FallingDodger.Obstacles
             _isActive = true;
         }
 
+        public void SetGrowth(float growthRate, float maxScale = 3.5f)
+        {
+            _growthRate = growthRate;
+            _maxScale = maxScale;
+        }
+
+        public void SetInitialScale(float scale)
+        {
+            transform.localScale = Vector3.one * scale;
+        }
+
         /// <summary>
-        /// 이동 연산 (하위 클래스에서 지그재그, 가속, 유도 궤적 등으로 오버라이딩 가능)
+        /// 이동 연산 및 실시간 크기 팽창
         /// </summary>
         protected virtual void UpdateMovement()
         {
             transform.Translate(_direction * (_speed * Time.deltaTime), Space.World);
+
+            if (_growthRate > 0f && transform.localScale.x < _maxScale)
+            {
+                transform.localScale += Vector3.one * (_growthRate * Time.deltaTime);
+            }
         }
 
         /// <summary>
@@ -54,14 +76,22 @@ namespace FallingDodger.Obstacles
         /// </summary>
         protected virtual void CheckScreenBounds()
         {
-            if (ScreenBounds.IsBelowScreen(transform.position, _destroyThreshold))
+            Bounds2D bounds = ScreenBounds.GetWorldBounds();
+
+            // 아래로 떨어지는 경우 (MinY 체크)
+            if (_direction.y < 0 && transform.position.y < (bounds.MinY - _destroyThreshold))
+            {
+                OnOutOfBounds();
+            }
+            // 위로 솟구치는 경우 (MaxY 체크)
+            else if (_direction.y > 0 && transform.position.y > (bounds.MaxY + _destroyThreshold))
             {
                 OnOutOfBounds();
             }
         }
 
         /// <summary>
-        /// 화면 밖으로 벗어났을 때 처리 (오브젝트 풀링 연동 가능)
+        /// 화면 밖으로 벗어났을 때 처리
         /// </summary>
         protected virtual void OnOutOfBounds()
         {

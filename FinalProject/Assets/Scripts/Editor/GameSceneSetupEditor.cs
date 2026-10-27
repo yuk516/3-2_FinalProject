@@ -77,25 +77,31 @@ namespace FallingDodger.EditorTools
 
             sr.sortingOrder = -10;
 
-            // 1. 새로 업로드된 1단계 전용 가로 배경(1024x571) 우선 적용
-            string newBgPath = "Assets/Sprites/Backgrounds/Stage1_Background.png";
-            string fallbackJpgPath = "Assets/Sprites/Backgrounds/Stage1_SpaceBackground.jpg";
-            string targetPath = System.IO.File.Exists(newBgPath) ? newBgPath : fallbackJpgPath;
-
-            TextureImporter ti = AssetImporter.GetAtPath(targetPath) as TextureImporter;
-            if (ti != null && ti.textureType != TextureImporterType.Sprite)
+            // 1. 스테이지 1~4 배경 텍스처 임포터 자동 설정
+            string[] bgPaths = new string[]
             {
-                ti.textureType = TextureImporterType.Sprite;
-                ti.SaveAndReimport();
+                "Assets/Sprites/Backgrounds/Stage1_Background.png",
+                "Assets/Sprites/Backgrounds/Stage2_Background.png",
+                "Assets/Sprites/Backgrounds/Stage3_Background.png",
+                "Assets/Sprites/Backgrounds/Stage4_Background.png"
+            };
+
+            foreach (string p in bgPaths)
+            {
+                TextureImporter ti = AssetImporter.GetAtPath(p) as TextureImporter;
+                if (ti != null && ti.textureType != TextureImporterType.Sprite)
+                {
+                    ti.textureType = TextureImporterType.Sprite;
+                    ti.SaveAndReimport();
+                }
             }
 
-            Sprite bgSprite = AssetDatabase.LoadAssetAtPath<Sprite>(targetPath);
+            Sprite bgSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage1_Background.png");
             if (bgSprite != null)
             {
                 sr.sprite = bgSprite;
                 sr.drawMode = SpriteDrawMode.Simple;
 
-                // 16:9 화면(높이 10유닛, 가로 약 17.8유닛)을 빈틈없이 덮도록 스케일 계산
                 float spriteHeight = bgSprite.rect.height / bgSprite.pixelsPerUnit;
                 float spriteWidth = bgSprite.rect.width / bgSprite.pixelsPerUnit;
                 float scaleY = 10.5f / spriteHeight;
@@ -228,6 +234,13 @@ namespace FallingDodger.EditorTools
             {
                 gmObj.AddComponent<InGameHUD>();
             }
+
+            StageBackgroundManager sbm = gmObj.GetComponent<StageBackgroundManager>();
+            if (sbm == null)
+            {
+                sbm = gmObj.AddComponent<StageBackgroundManager>();
+            }
+            sbm.AutoAssignEditorSprites();
         }
     }
 }

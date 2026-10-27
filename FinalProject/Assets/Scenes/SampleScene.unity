@@ -149,9 +149,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FallingDodger.Patterns.StagePatternSpawner
   _currentStage: 1
-  _spawnInterval: 0.8
-  _minSpeed: 4
-  _maxSpeed: 7
+  _baseInterval: 0.35
   _obstaclePrefab: {fileID: 0}
   _meteorSprites:
   - {fileID: 1474014828341702776, guid: 97d8e7d96a0bc0b4888d48ce3f6ef9fe, type: 3}
@@ -406,6 +404,7 @@ GameObject:
   - component: {fileID: 1114974181}
   - component: {fileID: 1114974180}
   - component: {fileID: 1114974179}
+  - component: {fileID: 1114974182}
   m_Layer: 0
   m_Name: _GameManager
   m_TagString: Untagged
@@ -440,7 +439,7 @@ MonoBehaviour:
   _currentStage: 1
   _stageClearTime: 30
   _goldPerSecond: 1
-  _stageClearGoldBonus: 50
+  _goldPerNewStar: 100
 --- !u!4 &1114974181
 Transform:
   m_ObjectHideFlags: 0
@@ -456,6 +455,22 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1114974182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1114974178}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aace9c52ad98635428734ad40969547e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FallingDodger.Core.StageBackgroundManager
+  _stage1Background: {fileID: -4376064403044963457, guid: c357a2e0e95ad9b4a8672aa31abb5cae, type: 3}
+  _stage2Background: {fileID: 8139433370927784956, guid: 25ea3858937093241876986d62e9044c, type: 3}
+  _stage3Background: {fileID: 1053353647049213813, guid: 70ea47fc2150b504fac46a32a459e2e3, type: 3}
+  _stage4Background: {fileID: 3138240168076446605, guid: a0efb66052d9cae49a3be127a8a59047, type: 3}
 --- !u!1 &1368095535
 GameObject:
   m_ObjectHideFlags: 0
@@ -509,6 +524,9 @@ MonoBehaviour:
   _maxHealth: 3
   _moveSpeed: 8
   _invincibilityDuration: 1.5
+  _maxShield: 0
+  _dodgeChance: 0
+  _goldMultiplier: 1
   _flashInterval: 0.1
 --- !u!50 &1368095538
 Rigidbody2D:

@@ -5,8 +5,8 @@ using UnityEngine;
 namespace FallingDodger.Player
 {
     /// <summary>
-    /// 플레이어의 체력, 속도, 무적 시간 등 핵심 스탯을 관리하는 컴포넌트
-    /// (향후 인크리멘탈 상점의 업그레이드 수치와 실시간 연동됩니다)
+    /// 플레이어의 체력, 임시 실드, 이동속도, 회피율, 무적 시간, 골드 배율 등 핵심 스탯을 총괄 관리하는 컴포넌트
+    /// (기말 프로젝트 설정 문서의 인크리멘탈 상점 업그레이드 항목과 100% 연동됩니다)
     /// </summary>
     public class PlayerStats : MonoBehaviour
     {
@@ -20,24 +20,42 @@ namespace FallingDodger.Player
         [Tooltip("피격 시 무적 지속 시간 (초)")]
         [SerializeField] private float _invincibilityDuration = 1.5f;
 
+        [Header("인크리멘탈 강화 스탯")]
+        [Tooltip("임시 체력(실드): 피격 시 본체 체력 대신 먼저 차감")]
+        [SerializeField] private int _maxShield = 0;
+
+        [Tooltip("회피율 (0~100%): 피격을 확률적으로 완전 무효화")]
+        [Range(0f, 0.8f)]
+        [SerializeField] private float _dodgeChance = 0f;
+
+        [Tooltip("골드 획득 배율")]
+        [SerializeField] private float _goldMultiplier = 1.0f;
+
         [Header("시각 연출")]
         [Tooltip("무적 상태 시 깜빡임 주기")]
         [SerializeField] private float _flashInterval = 0.1f;
 
         private int _currentHealth;
+        private int _currentShield;
         private bool _isInvincible = false;
         private SpriteRenderer _spriteRenderer;
 
         // 이벤트
         public event Action<int, int> OnHealthChanged; // (현재체력, 최대체력)
+        public event Action<int, int> OnShieldChanged; // (현재실드, 최대실드)
         public event Action OnPlayerDamaged;
+        public event Action OnPlayerDodged;
         public event Action OnPlayerDied;
         public event Action<bool> OnInvincibilityChanged; // (무적 여부)
 
         public int MaxHealth => _maxHealth;
         public int CurrentHealth => _currentHealth;
+        public int MaxShield => _maxShield;
+        public int CurrentShield => _currentShield;
         public float MoveSpeed => _moveSpeed;
         public float InvincibilityDuration => _invincibilityDuration;
+        public float DodgeChance => _dodgeChance;
+        public float GoldMultiplier => _goldMultiplier;
         public bool IsInvincible => _isInvincible;
         public bool IsDead => _currentHealth <= 0;
 
@@ -53,6 +71,7 @@ namespace FallingDodger.Player
         public void ResetStats()
         {
             _currentHealth = _maxHealth;
+            _currentShield = _maxShield;
             _isInvincible = false;
             if (_spriteRenderer != null)
             {
@@ -61,27 +80,30 @@ namespace FallingDodger.Player
                 _spriteRenderer.color = color;
             }
             OnHealthChanged?.Invoke(_currentHealth, _maxHealth);
+            OnShieldChanged?.Invoke(_currentShield, _maxShield);
         }
 
         /// <summary>
         /// 상점 업그레이드 수치 반영용 메서드
         /// </summary>
-        public void ApplyUpgradeStats(int maxHealth, float moveSpeed, float invincibilityDuration)
+        public void ApplyUpgradeStats(int maxHealth, float moveSpeed, float invincibilityDuration, int maxShield, float dodgeChance, float goldMultiplier)
         {
             _maxHealth = Mathf.Max(1, maxHealth);
             _moveSpeed = Mathf.Max(1f, moveSpeed);
             _invincibilityDuration = Mathf.Max(0.2f, invincibilityDuration);
+            _maxShield = Mathf.Max(0, maxShield);
+            _dodgeChance = Mathf.Clamp(dodgeChance, 0f, 0.8f);
+            _goldMultiplier = Mathf.Max(1.0f, goldMultiplier);
 
-            // 현재 체력이 최대 체력을 초과하지 않도록 보정
-            if (_currentHealth > _maxHealth)
-            {
-                _currentHealth = _maxHealth;
-            }
+            if (_currentHealth > _maxHealth) _currentHealth = _maxHealth;
+            _currentShield = _maxShield;
+
             OnHealthChanged?.Invoke(_currentHealth, _maxHealth);
+            OnShieldChanged?.Invoke(_currentShield, _maxShield);
         }
 
         /// <summary>
-        /// 데미지 피격 처리
+        /// 데미지 피격 처리 (회피율 및 임시 실드 우선 차감)
         /// </summary>
         public bool TakeDamage(int damage = 1)
         {
@@ -90,6 +112,27 @@ namespace FallingDodger.Player
                 return false;
             }
 
+            // 1. 회피율(Dodge Chance) 판정
+            if (_dodgeChance > 0f && UnityEngine.Random.value < _dodgeChance)
+            {
+                OnPlayerDodged?.Invoke();
+                Debug.Log("[PlayerStats] 피격 회피 성공! (DODGE)");
+                return false;
+            }
+
+            // 2. 임시 실드(Shield) 우선 차감
+            if (_currentShield > 0)
+            {
+                _currentShield -= damage;
+                if (_currentShield < 0) _currentShield = 0;
+                OnShieldChanged?.Invoke(_currentShield, _maxShield);
+                OnPlayerDamaged?.Invoke();
+                StartCoroutine(InvincibilityRoutine());
+                Debug.Log($"[PlayerStats] 실드 흡수! 남은 실드: {_currentShield}");
+                return true;
+            }
+
+            // 3. 본체 체력 차감
             _currentHealth -= damage;
             if (_currentHealth < 0) _currentHealth = 0;
 
@@ -109,7 +152,7 @@ namespace FallingDodger.Player
         }
 
         /// <summary>
-        /// 체력 회복 처리
+        /// 체력 회복
         /// </summary>
         public void Heal(int amount)
         {
@@ -136,7 +179,6 @@ namespace FallingDodger.Player
             OnInvincibilityChanged?.Invoke(true);
 
             float elapsed = 0f;
-            Color originalColor = _spriteRenderer != null ? _spriteRenderer.color : Color.white;
 
             while (elapsed < _invincibilityDuration)
             {
