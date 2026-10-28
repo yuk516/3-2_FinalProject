@@ -235,6 +235,11 @@ namespace FallingDodger.EditorTools
                 gmObj.AddComponent<InGameHUD>();
             }
 
+            if (gmObj.GetComponent<UpgradeManager>() == null)
+            {
+                gmObj.AddComponent<UpgradeManager>();
+            }
+
             StageBackgroundManager sbm = gmObj.GetComponent<StageBackgroundManager>();
             if (sbm == null)
             {

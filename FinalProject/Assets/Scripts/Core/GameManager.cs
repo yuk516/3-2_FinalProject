@@ -13,24 +13,30 @@ namespace FallingDodger.Core
     {
         Title,          // 메인 타이틀 화면
         StageSelect,    // 스테이지(1~4단계) 선택 화면
-        Playing,        // 실제 인게임 플레이
+        Shop,           // 인크레멘탈 상점 화면
+        ShipSelect,     // 비행기(캐릭터) 외형 선택 화면
+        Options,        // 옵션/설정 화면
+        Playing,        // 인게임 플레이
         Paused,         // ESC 일시정지
         GameOver,       // 탈락 화면
         StageClear      // 스테이지 클리어 화면
     }
 
     /// <summary>
-    /// 게임 전체 상태 루프, ESC 일시정지, 별 1~3개 판정 및 최초/경신 보상 관리
+    /// 게임 전체 상태 제어, 1280x720 해상도 강제, ESC 일시정지, 골드/별점 정산, 상점 및 비행기 선택 연동 매니저
     /// </summary>
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
 
+        public const float DESIGN_WIDTH = 1280f;
+        public const float DESIGN_HEIGHT = 720f;
+
         [Header("스테이지 및 재화 설정")]
         [SerializeField] private int _currentStage = 1;
-        [SerializeField] private float _stageClearTime = 30f; // 스테이지당 목표 생존 시간(초)
+        [SerializeField] private float _stageClearTime = 30f; // 스테이지 목표 생존 시간(초)
         [SerializeField] private int _goldPerSecond = 1;
-        [SerializeField] private int _goldPerNewStar = 100;    // 새로 획득한 별 1개당 지급 보너스 골드
+        [SerializeField] private int _goldPerNewStar = 100;    // 신규 획득 별 1개당 보너스 골드
 
         private GameState _currentState = GameState.Title;
         private float _survivalTime = 0f;
@@ -73,7 +79,10 @@ namespace FallingDodger.Core
                 return;
             }
 
-            // 저장된 골드 로드
+            // [기획서 반영] 1280 x 720 고정 해상도 강제
+            Screen.SetResolution((int)DESIGN_WIDTH, (int)DESIGN_HEIGHT, FullScreenMode.Windowed);
+
+            // 골드 데이터 로드
             _currentGold = PlayerPrefs.GetInt("Player_Gold", 0);
         }
 
@@ -103,6 +112,13 @@ namespace FallingDodger.Core
             {
                 _spawner = FindAnyObjectByType<StagePatternSpawner>();
             }
+
+            // UpgradeManager가 씬에 없으면 자동 생성
+            if (UpgradeManager.Instance == null)
+            {
+                GameObject umObj = new GameObject("UpgradeManager");
+                umObj.AddComponent<UpgradeManager>();
+            }
         }
 
         private void Update()
@@ -115,7 +131,7 @@ namespace FallingDodger.Core
             _survivalTime += Time.deltaTime;
             OnSurvivalTimeChanged?.Invoke(_survivalTime);
 
-            // 시간 경과에 따른 골드 누적
+            // 시간 경과 골드 획득
             _goldTimer += Time.deltaTime;
             if (_goldTimer >= 1f)
             {
@@ -131,7 +147,7 @@ namespace FallingDodger.Core
         }
 
         /// <summary>
-        /// ESC 키로 일시정지 / 재개 토글
+        /// ESC 키로 일시정지 / 뒤로가기 제어
         /// </summary>
         private void CheckPauseInput()
         {
@@ -159,23 +175,30 @@ namespace FallingDodger.Core
                 {
                     ResumeGame();
                 }
+                else if (_currentState == GameState.StageSelect || _currentState == GameState.Shop ||
+                         _currentState == GameState.ShipSelect || _currentState == GameState.Options)
+                {
+                    GoToTitle();
+                }
             }
         }
 
         public void PauseGame()
         {
+            if (_currentState != GameState.Playing) return;
+
             _currentState = GameState.Paused;
             Time.timeScale = 0f;
             OnGameStateChanged?.Invoke(_currentState);
-            Debug.Log("[GameManager] 게임 일시정지 (Paused)");
         }
 
         public void ResumeGame()
         {
+            if (_currentState != GameState.Paused) return;
+
             _currentState = GameState.Playing;
             Time.timeScale = 1f;
             OnGameStateChanged?.Invoke(_currentState);
-            Debug.Log("[GameManager] 게임 재개 (Resumed)");
         }
 
         public void GoToTitle()
@@ -189,6 +212,13 @@ namespace FallingDodger.Core
             }
 
             ResetPlayer(isActive: false);
+
+            if (UpgradeManager.Instance != null)
+            {
+                UpgradeManager.Instance.ApplyToPlayer();
+                UpgradeManager.Instance.ApplyShipVisual();
+            }
+
             OnGameStateChanged?.Invoke(_currentState);
         }
 
@@ -206,6 +236,39 @@ namespace FallingDodger.Core
             OnGameStateChanged?.Invoke(_currentState);
         }
 
+        public void OpenShop()
+        {
+            Time.timeScale = 1f;
+            _currentState = GameState.Shop;
+            ResetPlayer(isActive: false);
+            OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        public void OpenShipSelect()
+        {
+            Time.timeScale = 1f;
+            _currentState = GameState.ShipSelect;
+            ResetPlayer(isActive: false);
+            OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        public void OpenOptions()
+        {
+            Time.timeScale = 1f;
+            _currentState = GameState.Options;
+            ResetPlayer(isActive: false);
+            OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
         public void StartStage(int stageNumber)
         {
             Time.timeScale = 1f;
@@ -215,6 +278,12 @@ namespace FallingDodger.Core
             _currentState = GameState.Playing;
 
             ResetPlayer(isActive: true);
+
+            if (UpgradeManager.Instance != null)
+            {
+                UpgradeManager.Instance.ApplyToPlayer();
+                UpgradeManager.Instance.ApplyShipVisual();
+            }
 
             if (_spawner != null)
             {
@@ -240,8 +309,20 @@ namespace FallingDodger.Core
             OnGoldChanged?.Invoke(_currentGold);
         }
 
+        public bool SpendGold(int amount)
+        {
+            if (_currentGold < amount) return false;
+
+            _currentGold -= amount;
+            PlayerPrefs.SetInt("Player_Gold", _currentGold);
+            PlayerPrefs.Save();
+
+            OnGoldChanged?.Invoke(_currentGold);
+            return true;
+        }
+
         /// <summary>
-        /// [기획서 반영] 남은 체력에 따른 별(1~3개) 판정 및 최고 기록 경신 시에만 비례 추가 골드 지급
+        /// [기획서 반영] 잔여 체력에 따른 별(1~3성) 판정 및 최고 기록 경신 시에만 보너스 골드 지급
         /// </summary>
         private void ClearStage()
         {
@@ -253,11 +334,11 @@ namespace FallingDodger.Core
                 _spawner.ClearAllObstacles();
             }
 
-            // 1. 남은 체력에 따라 1~3개 별 등급 산출 (체력 1 = 1성, 체력 2 = 2성, 체력 3(풀피) = 3성)
+            // 1. 잔여 체력에 따른 1~3성 별 판정 (체력 1 = 1성, 체력 2 = 2성, 체력 3 이상 = 3성)
             int hp = _playerStats != null ? _playerStats.CurrentHealth : 1;
             _lastEarnedStars = Mathf.Clamp(hp, 1, 3);
 
-            // 2. 이전에 해당 스테이지에서 획득했던 최고 별 기록 확인
+            // 2. 이전에 해당 스테이지에서 획득했던 최고 별점 기록 확인
             string key = $"Stage_{_currentStage}_Stars";
             int prevBestStars = PlayerPrefs.GetInt(key, 0);
 
@@ -266,7 +347,7 @@ namespace FallingDodger.Core
 
             if (_lastEarnedStars > prevBestStars)
             {
-                // 새롭게 달성한 별 개수만큼 비례 보너스 지급 (예: 1성->3성 달성 시 2개분 지급)
+                // 새롭게 달성한 별 개수만큼만 보너스 골드 지급 (예: 1성->3성 달성 시 2개분 지급)
                 int newStarsCount = _lastEarnedStars - prevBestStars;
                 _lastAwardedGold = newStarsCount * _goldPerNewStar;
                 _isNewStarRecord = true;
@@ -275,11 +356,11 @@ namespace FallingDodger.Core
                 PlayerPrefs.Save();
 
                 AddGold(_lastAwardedGold);
-                Debug.Log($"[GameManager] ★ 최고 기록 경신! 별 {_lastEarnedStars}개 달성! 신규 별 {newStarsCount}개 보너스 +{_lastAwardedGold}G");
+                Debug.Log($"[GameManager] 별점 최고 기록 경신! 별 {_lastEarnedStars}개 달성! 신규 별 {newStarsCount}개 보너스 +{_lastAwardedGold}G");
             }
             else
             {
-                Debug.Log($"[GameManager] 스테이지 클리어! 별 {_lastEarnedStars}개 (기존 최고 기록: {prevBestStars}개 - 중복 보너스 없음)");
+                Debug.Log($"[GameManager] 스테이지 클리어! 별 {_lastEarnedStars}개 (기존 최고 별점: {prevBestStars}개 - 중복 보너스 제외)");
             }
 
             OnGameStateChanged?.Invoke(_currentState);

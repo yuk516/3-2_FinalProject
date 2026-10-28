@@ -405,6 +405,7 @@ GameObject:
   - component: {fileID: 1114974180}
   - component: {fileID: 1114974179}
   - component: {fileID: 1114974182}
+  - component: {fileID: 1114974183}
   m_Layer: 0
   m_Name: _GameManager
   m_TagString: Untagged
@@ -471,6 +472,24 @@ MonoBehaviour:
   _stage2Background: {fileID: 8139433370927784956, guid: 25ea3858937093241876986d62e9044c, type: 3}
   _stage3Background: {fileID: 1053353647049213813, guid: 70ea47fc2150b504fac46a32a459e2e3, type: 3}
   _stage4Background: {fileID: 3138240168076446605, guid: a0efb66052d9cae49a3be127a8a59047, type: 3}
+--- !u!114 &1114974183
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1114974178}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 307039b278699dd449b5884d07ca4082, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FallingDodger.Core.UpgradeManager
+  _baseHealth: 3
+  _baseSpeed: 8
+  _baseInvincibility: 1.5
+  _baseShield: 0
+  _baseDodgeChance: 0
+  _baseGoldMultiplier: 1
 --- !u!1 &1368095535
 GameObject:
   m_ObjectHideFlags: 0
@@ -509,6 +528,10 @@ MonoBehaviour:
   _allowVerticalMovement: 0
   _tiltAngle: 12
   _tiltSpeed: 10
+  _shipBlue: {fileID: 0}
+  _shipGreen: {fileID: 0}
+  _shipOrange: {fileID: 0}
+  _shipRed: {fileID: 0}
 --- !u!114 &1368095537
 MonoBehaviour:
   m_ObjectHideFlags: 0

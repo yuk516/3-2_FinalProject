@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -8,43 +9,66 @@ using FallingDodger.Player;
 namespace FallingDodger.UI
 {
     /// <summary>
-    /// 모던 아케이드 UI 시스템
-    /// [인게임 상단 3단 레이아웃]
-    /// - 좌측 상단: 골드(재화) 배지
-    /// - 중앙 상단: 시간 경과 좌->우 스크롤 게이지 바 (Progress Bar)
-    /// - 우측 상단: 생명력(하트/라이프 아이콘)
-    /// [타이틀 Red창 / 스테이지 Blue창 / 일시정지 Green창 / 클리어 별 3개 연출]
+    /// 1280x720 고정 해상도 기준 완벽한 비율 유지 OnGUI 시스템
+    /// [타이틀 화면]: 사용자 프리뷰 그림 기반 (좌상단 파란 파일럿 스탯창 / 중앙상단 빨간 타이틀 / 중앙하단 4단 버튼)
+    /// [인게임 상단 3단 반응형 HUD]: 좌측 골드, 중앙 프로그레스 바, 우측 하트 라이프
+    /// [상점 / 비행기 선택 / 옵션 / 일시정지 / 게임오버 / 클리어] 모달 창 완벽 연동
     /// </summary>
     public class InGameHUD : MonoBehaviour
     {
+        public const float DESIGN_WIDTH = 1280f;
+        public const float DESIGN_HEIGHT = 720f;
+
         private PlayerStats _playerStats;
         private GameManager _gameManager;
 
-        // Kenney 리소스 캐시
+        // Kenney 텍스처 캐시
         private Texture2D _redBtnTex;
         private Texture2D _blueBtnTex;
         private Texture2D _greenBtnTex;
+        private Texture2D _yellowBtnTex;
         private Texture2D _greyBtnTex;
         private Texture2D _panelTex;
+        private Texture2D _redPanelTex;
+        private Texture2D _bluePanelTex;
+        private Texture2D _yellowPanelTex;
         private Texture2D _starFilledTex;
         private Texture2D _starEmptyTex;
         private Texture2D _lifeIconTex;
         private Font _kenneyFont;
 
-        // 스타일 캐시
+        // 비행기 텍스처 4종
+        private Texture2D _shipBlueTex;
+        private Texture2D _shipGreenTex;
+        private Texture2D _shipOrangeTex;
+        private Texture2D _shipRedTex;
+
+        // 스타일 캐시 (일반 및 대형)
         private GUIStyle _redBtnStyle;
         private GUIStyle _blueBtnStyle;
         private GUIStyle _greenBtnStyle;
+        private GUIStyle _yellowBtnStyle;
         private GUIStyle _greyBtnStyle;
+
+        private GUIStyle _redBtnStyleLarge;
+        private GUIStyle _blueBtnStyleLarge;
+        private GUIStyle _greenBtnStyleLarge;
+        private GUIStyle _yellowBtnStyleLarge;
+        private GUIStyle _greyBtnStyleLarge;
+
         private GUIStyle _panelStyle;
         private GUIStyle _trackStyle;
         private GUIStyle _fillStyle;
         private bool _isInitialized = false;
 
+        // 옵션 설정용 볼륨 캐시
+        private float _bgmVolume = 1.0f;
+        private float _sfxVolume = 1.0f;
+
         private void Start()
         {
+            _gameManager = GameManager.Instance;
             _playerStats = FindAnyObjectByType<PlayerStats>();
-            _gameManager = GameManager.Instance != null ? GameManager.Instance : FindAnyObjectByType<GameManager>();
 
             LoadKenneyTextures();
         }
@@ -55,12 +79,24 @@ namespace FallingDodger.UI
             _redBtnTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Red/Default/button_rectangle_depth_flat.png");
             _blueBtnTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Blue/Default/button_rectangle_depth_flat.png");
             _greenBtnTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Green/Default/button_rectangle_depth_flat.png");
+            _yellowBtnTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Yellow/Default/button_rectangle_depth_flat.png");
             _greyBtnTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Grey/Default/button_rectangle_depth_flat.png");
+
             _panelTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Grey/Default/button_rectangle_flat.png");
+            _redPanelTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Red/Default/button_rectangle_flat.png");
+            _bluePanelTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Blue/Default/button_rectangle_flat.png");
+            _yellowPanelTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Yellow/Default/button_rectangle_flat.png");
+
             _starFilledTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Blue/Default/star.png");
             _starEmptyTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Blue/Default/star_outline.png");
             _lifeIconTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/UI/playerLife1_blue.png");
             _kenneyFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>("Assets/Sprites/kenney_ui-pack/Font/Kenney Future.ttf");
+
+            // 비행기 텍스처 4종
+            _shipBlueTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue.png");
+            _shipGreenTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_green.png");
+            _shipOrangeTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_orange.png");
+            _shipRedTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_red.png");
 #endif
         }
 
@@ -68,21 +104,28 @@ namespace FallingDodger.UI
         {
             if (_isInitialized) return;
 
-            _redBtnStyle = Create9SliceStyle(_redBtnTex, Color.white);
-            _blueBtnStyle = Create9SliceStyle(_blueBtnTex, Color.white);
-            _greenBtnStyle = Create9SliceStyle(_greenBtnTex, Color.white);
-            _greyBtnStyle = Create9SliceStyle(_greyBtnTex, new Color(0.2f, 0.2f, 0.2f));
+            // 일반 버튼 스타일 (폰트 크기 18, 볼드)
+            _redBtnStyle = Create9SliceStyle(_redBtnTex, Color.white, 18);
+            _blueBtnStyle = Create9SliceStyle(_blueBtnTex, Color.white, 18);
+            _greenBtnStyle = Create9SliceStyle(_greenBtnTex, Color.white, 18);
+            _yellowBtnStyle = Create9SliceStyle(_yellowBtnTex, new Color(0.12f, 0.12f, 0.12f), 18);
+            _greyBtnStyle = Create9SliceStyle(_greyBtnTex, new Color(0.25f, 0.25f, 0.25f), 18);
+
+            // 메인 타이틀 대형 버튼 스타일 (폰트 크기 23, 볼드)
+            _redBtnStyleLarge = Create9SliceStyle(_redBtnTex, Color.white, 23);
+            _blueBtnStyleLarge = Create9SliceStyle(_blueBtnTex, Color.white, 23);
+            _greenBtnStyleLarge = Create9SliceStyle(_greenBtnTex, Color.white, 23);
+            _yellowBtnStyleLarge = Create9SliceStyle(_yellowBtnTex, new Color(0.12f, 0.12f, 0.12f), 21);
+            _greyBtnStyleLarge = Create9SliceStyle(_greyBtnTex, new Color(0.2f, 0.2f, 0.2f), 21);
 
             _panelStyle = new GUIStyle();
             _panelStyle.normal.background = _panelTex;
             _panelStyle.border = new RectOffset(16, 16, 16, 16);
 
-            // 게이지 바 트랙(배경) 스타일
             _trackStyle = new GUIStyle();
             _trackStyle.normal.background = _panelTex;
             _trackStyle.border = new RectOffset(12, 12, 12, 12);
 
-            // 게이지 바 채움(Fill) 스타일
             _fillStyle = new GUIStyle();
             _fillStyle.normal.background = _redBtnTex;
             _fillStyle.border = new RectOffset(14, 14, 14, 14);
@@ -90,7 +133,7 @@ namespace FallingDodger.UI
             _isInitialized = true;
         }
 
-        private GUIStyle Create9SliceStyle(Texture2D tex, Color textColor)
+        private GUIStyle Create9SliceStyle(Texture2D tex, Color textColor, int fontSize = 18)
         {
             GUIStyle style = new GUIStyle();
             style.normal.background = tex;
@@ -98,7 +141,7 @@ namespace FallingDodger.UI
             style.border = new RectOffset(16, 16, 14, 18);
             style.alignment = TextAnchor.MiddleCenter;
             style.fontStyle = FontStyle.Bold;
-            style.fontSize = 12;
+            style.fontSize = fontSize;
             style.normal.textColor = textColor;
             style.active.textColor = textColor;
             return style;
@@ -106,28 +149,8 @@ namespace FallingDodger.UI
 
         private void Update()
         {
-            if (_gameManager == null) return;
-
-            bool isRestartPressed = false;
-
-#if ENABLE_INPUT_SYSTEM
-            var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
-            {
-                isRestartPressed = true;
-            }
-#endif
-            if (!isRestartPressed)
-            {
-                try { if (Input.GetKeyDown(KeyCode.R)) isRestartPressed = true; } catch { }
-            }
-
-            if (isRestartPressed && (_gameManager.CurrentState == GameState.Playing || 
-                                     _gameManager.CurrentState == GameState.GameOver || 
-                                     _gameManager.CurrentState == GameState.StageClear))
-            {
-                _gameManager.RestartCurrentStage();
-            }
+            if (_playerStats == null) _playerStats = FindAnyObjectByType<PlayerStats>();
+            if (_gameManager == null) _gameManager = GameManager.Instance;
         }
 
         private void OnGUI()
@@ -140,6 +163,15 @@ namespace FallingDodger.UI
                 GUI.skin.font = _kenneyFont;
             }
 
+            // [핵심] 1280 x 720 고정 해상도 가상 매트릭스 적용
+            Matrix4x4 oldMatrix = GUI.matrix;
+            Color oldColor = GUI.color;
+
+            float scaleX = (float)Screen.width / DESIGN_WIDTH;
+            float scaleY = (float)Screen.height / DESIGN_HEIGHT;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scaleX, scaleY, 1f));
+
+            // 현재 게임 상태에 따른 렌더링
             switch (_gameManager.CurrentState)
             {
                 case GameState.Title:
@@ -147,6 +179,15 @@ namespace FallingDodger.UI
                     break;
                 case GameState.StageSelect:
                     RenderStageSelectWindow();
+                    break;
+                case GameState.Shop:
+                    RenderShopWindow();
+                    break;
+                case GameState.ShipSelect:
+                    RenderShipSelectWindow();
+                    break;
+                case GameState.Options:
+                    RenderOptionsWindow();
                     break;
                 case GameState.Playing:
                     RenderInGameHUD();
@@ -164,25 +205,29 @@ namespace FallingDodger.UI
                     RenderStageClearWindow();
                     break;
             }
+
+            // 가상 매트릭스 원복
+            GUI.matrix = oldMatrix;
+            GUI.color = oldColor;
         }
 
-        #region Kenney 창 프레임 렌더러
+        #region Kenney 기본 창 그리기
         private void DrawKenneyWindow(Rect rect, string headerTitle, Color headerColor)
         {
             // 그림자
-            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            GUI.color = new Color(0f, 0f, 0f, 0.5f);
             if (_panelTex != null)
-                GUI.DrawTexture(new Rect(rect.x + 5, rect.y + 6, rect.width, rect.height), _panelTex);
+                GUI.DrawTexture(new Rect(rect.x + 6, rect.y + 6, rect.width, rect.height), _panelTex);
 
-            // 바디 패널
+            // 패널 바디
             GUI.color = Color.white;
             if (_panelStyle.normal.background != null)
                 GUI.Box(rect, "", _panelStyle);
             else
                 GUI.Box(rect, "");
 
-            // 헤더 배너
-            Rect headerRect = new Rect(rect.x, rect.y, rect.width, 38);
+            // 상단 헤더 바
+            Rect headerRect = new Rect(rect.x, rect.y, rect.width, 42);
             GUI.color = headerColor;
             if (_panelTex != null)
                 GUI.DrawTexture(headerRect, _panelTex);
@@ -193,256 +238,568 @@ namespace FallingDodger.UI
             {
                 alignment = TextAnchor.MiddleCenter,
                 fontStyle = FontStyle.Bold,
-                fontSize = 13
+                fontSize = 15
             };
             titleStyle.normal.textColor = Color.white;
             GUI.Label(headerRect, headerTitle, titleStyle);
         }
         #endregion
 
-        #region [요청 반영] 인게임 상단 3단 HUD (좌: 골드, 중: 프로그레스바, 우: 하트)
-        private void RenderInGameHUD()
-        {
-            int hp = _playerStats != null ? _playerStats.CurrentHealth : 0;
-            int maxHp = _playerStats != null ? _playerStats.MaxHealth : 3;
-            int shield = _playerStats != null ? _playerStats.CurrentShield : 0;
-            float time = _gameManager.SurvivalTime;
-            float clearTime = _gameManager.StageClearTime;
-            int gold = _gameManager.CurrentGold;
-            int stage = _gameManager.CurrentStage;
-
-            float marginY = 8f;
-            float hudH = 26f;
-
-            // -------------------------------------------------------------
-            // 1. [좌측 상단] 골드 표시 배지 (글자 길이에 맞춘 슬림 반투명 다크 필)
-            // -------------------------------------------------------------
-            GUIStyle goldStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                fontSize = 11
-            };
-            goldStyle.normal.textColor = new Color(1f, 0.92f, 0.35f);
-            string goldText = $"💰 {gold} G";
-            Vector2 goldSize = goldStyle.CalcSize(new GUIContent(goldText));
-            float goldW = Mathf.Max(74f, goldSize.x + 14f);
-            Rect goldRect = new Rect(10f, marginY, goldW, hudH);
-
-            // 반투명 다크 네이비 배경 (투명도 0.65)
-            GUI.color = new Color(0.04f, 0.08f, 0.16f, 0.65f);
-            if (_panelTex != null)
-                GUI.DrawTexture(goldRect, _panelTex);
-            else
-                GUI.Box(goldRect, "");
-
-            // 골드 텍스트 렌더링
-            GUI.color = Color.white;
-            GUI.Label(goldRect, goldText, goldStyle);
-
-            // -------------------------------------------------------------
-            // 3. [우측 상단] 하트 (생명력) 표시 배지 (마진 제거, 슬림 반투명 다크 핑크 필)
-            // -------------------------------------------------------------
-            GUIStyle heartStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                fontSize = 12
-            };
-            heartStyle.normal.textColor = new Color(1f, 0.35f, 0.45f);
-
-            string heartsDisplay = "";
-            for (int i = 0; i < maxHp; i++)
-            {
-                heartsDisplay += (i < hp) ? "♥ " : "♡ ";
-            }
-            if (shield > 0)
-            {
-                heartsDisplay += $"🛡{shield}";
-            }
-            heartsDisplay = heartsDisplay.Trim();
-            Vector2 hpSize = heartStyle.CalcSize(new GUIContent(heartsDisplay));
-            float hpW = Mathf.Max(66f, hpSize.x + 12f);
-            float hpX = Screen.width - hpW - 10f;
-            Rect hpRect = new Rect(hpX, marginY, hpW, hudH);
-
-            // 반투명 다크 와인 배경 (투명도 0.65)
-            GUI.color = new Color(0.18f, 0.05f, 0.1f, 0.65f);
-            if (_panelTex != null)
-                GUI.DrawTexture(hpRect, _panelTex);
-            else
-                GUI.Box(hpRect, "");
-
-            GUI.color = Color.white;
-            GUI.Label(hpRect, heartsDisplay, heartStyle);
-
-            // -------------------------------------------------------------
-            // 2. [상단 중앙] 시간 진행도 게이지 바 (반응형 충돌 방지 & 슬림 디자인)
-            // -------------------------------------------------------------
-            float leftSafeEdge = goldRect.xMax + 10f;
-            float rightSafeEdge = hpRect.xMin - 10f;
-            float availableMiddleW = rightSafeEdge - leftSafeEdge;
-
-            // 전체 화면 폭의 40%를 기준으로 하되, 남은 공간을 넘지 않도록 자동 조절
-            float targetBarW = Mathf.Clamp(Screen.width * 0.42f, 150f, 340f);
-            float barW = Mathf.Min(targetBarW, Mathf.Max(80f, availableMiddleW - 8f));
-            float barX = (Screen.width - barW) / 2f;
-
-            // 작은 창에서도 좌우 배지와 절대 겹치지 않도록 안전 영역 내 클램핑
-            if (barX < leftSafeEdge) barX = leftSafeEdge;
-            if (barX + barW > rightSafeEdge) barW = Mathf.Max(60f, rightSafeEdge - barX);
-
-            Rect trackRect = new Rect(barX, marginY, barW, hudH);
-
-            // 트랙 배경 (세련된 반투명 다크 그레이)
-            GUI.color = new Color(0.08f, 0.1f, 0.14f, 0.85f);
-            if (_panelTex != null)
-                GUI.DrawTexture(trackRect, _panelTex);
-            else
-                GUI.Box(trackRect, "");
-
-            // 진행도 게이지 채움 (왼쪽 -> 오른쪽)
-            float progress = Mathf.Clamp01(time / clearTime);
-            if (progress > 0.005f)
-            {
-                float pad = 2.5f;
-                float fillW = (barW - pad * 2f) * progress;
-                Rect fillRect = new Rect(barX + pad, marginY + pad, fillW, hudH - pad * 2f);
-
-                // 빨간색 게이지 바
-                GUI.color = new Color(0.95f, 0.24f, 0.28f, 0.95f);
-                if (_redBtnTex != null)
-                    GUI.DrawTexture(fillRect, _redBtnTex);
-                else
-                    GUI.Box(fillRect, "");
-            }
-
-            // 게이지 바 텍스트 (그림자 효과로 시인성 확보)
-            GUIStyle barTextStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                fontSize = 10
-            };
-            string progressText = $"STAGE {stage} : {time:F1}s / {clearTime:F0}s ({progress * 100:F0}%)";
-
-            // 텍스트 드롭 섀도우
-            barTextStyle.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
-            GUI.Label(new Rect(trackRect.x + 1f, trackRect.y + 1f, trackRect.width, trackRect.height), progressText, barTextStyle);
-
-            // 본문 텍스트
-            barTextStyle.normal.textColor = Color.white;
-            GUI.Label(trackRect, progressText, barTextStyle);
-        }
-        #endregion
-
-        #region 1. 메인 타이틀 화면 (Red Window)
+        #region 1. [기획서 & 프리뷰 반영] 타이틀 화면 (Title Window)
         private void RenderTitleWindow()
         {
-            float w = 320f;
-            float h = 260f;
-            float x = (Screen.width - w) / 2;
-            float y = (Screen.height - h) / 2;
-            Rect rect = new Rect(x, y, w, h);
+            // -------------------------------------------------------------
+            // [A. 좌측 상단 박스]: 파일럿 상태창 (파란 배경 + 하늘색 테두리)
+            // -------------------------------------------------------------
+            Rect pilotBox = new Rect(40, 40, 360, 640);
+            DrawPilotStatusBox(pilotBox);
 
-            DrawKenneyWindow(rect, "GAME TITLE", new Color(0.88f, 0.22f, 0.25f));
+            // -------------------------------------------------------------
+            // [B. 중앙 상단 박스]: 게임 타이틀 (빨간 배경 + 빨간 테두리)
+            // -------------------------------------------------------------
+            Rect titleBox = new Rect(440, 40, 800, 200);
+            DrawGameTitleBox(titleBox);
 
-            GUILayout.BeginArea(new Rect(x + 20, y + 48, w - 40, h - 55));
+            // -------------------------------------------------------------
+            // [C. 중앙 하단 버튼들]: 4단 구성 (START, SHOP/HANGAR, OPTIONS, QUIT)
+            // -------------------------------------------------------------
+            float btnX = 580f;
+            float btnW = 520f;
+            float btnH = 62f;
 
-            GUIStyle mainTitle = new GUIStyle(GUI.skin.label)
+            // 1. 주황색 배경, 빨간 테두리 -> GAME START
+            Rect r1Border = new Rect(btnX, 270, btnW, btnH);
+            DrawBorder(r1Border, new Color(0.9f, 0.2f, 0.2f), 3);
+            GUI.color = new Color(1f, 0.55f, 0.15f); // 주황색
+            if (GUI.Button(r1Border, "GAME START", _redBtnStyleLarge))
+            {
+                _gameManager.OpenStageSelect();
+            }
+
+            // 2. 노란색 배경, 빨간 테두리 2분할 -> SHOP & HANGAR
+            float halfW = (btnW - 16f) / 2f;
+            Rect r2Left = new Rect(btnX, 350, halfW, btnH);
+            Rect r2Right = new Rect(btnX + halfW + 16f, 350, halfW, btnH);
+
+            DrawBorder(r2Left, new Color(0.9f, 0.2f, 0.2f), 3);
+            GUI.color = new Color(1f, 0.88f, 0.2f); // 노란색
+            if (GUI.Button(r2Left, "SHOP (상점)", _yellowBtnStyleLarge))
+            {
+                _gameManager.OpenShop();
+            }
+
+            DrawBorder(r2Right, new Color(0.9f, 0.2f, 0.2f), 3);
+            GUI.color = new Color(1f, 0.88f, 0.2f); // 노란색
+            if (GUI.Button(r2Right, "HANGAR (비행기)", _yellowBtnStyleLarge))
+            {
+                _gameManager.OpenShipSelect();
+            }
+
+            // 3. 초록색 배경, 빨간 테두리 -> OPTIONS
+            Rect r3Border = new Rect(btnX, 430, btnW, btnH);
+            DrawBorder(r3Border, new Color(0.9f, 0.2f, 0.2f), 3);
+            GUI.color = new Color(0.2f, 0.8f, 0.35f); // 초록색
+            if (GUI.Button(r3Border, "OPTIONS (옵션)", _greenBtnStyleLarge))
+            {
+                _gameManager.OpenOptions();
+            }
+
+            // 4. 하늘색 배경, 노란 테두리 -> QUIT GAME
+            Rect r4Border = new Rect(btnX, 510, btnW, btnH);
+            DrawBorder(r4Border, new Color(1f, 0.9f, 0.2f), 3);
+            GUI.color = new Color(0.15f, 0.7f, 0.95f); // 하늘색
+            if (GUI.Button(r4Border, "QUIT GAME (종료)", _blueBtnStyleLarge))
+            {
+                _gameManager.QuitGame();
+            }
+
+            GUI.color = Color.white;
+
+            // 바닥 조작 안내
+            GUIStyle guideStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 12
+            };
+            guideStyle.normal.textColor = new Color(0.8f, 0.85f, 0.9f);
+            GUI.Label(new Rect(btnX, 595, btnW, 30), "조작키: A / D (좌우 회피)  |  ESC (일시정지 / 뒤로가기)", guideStyle);
+        }
+
+        /// <summary>
+        /// [좌측 상단] 파일럿 캐릭터 & 보유 골드 & 세부 스탯 정보창
+        /// </summary>
+        private void DrawPilotStatusBox(Rect rect)
+        {
+            // 그림자
+            GUI.color = new Color(0f, 0f, 0f, 0.4f);
+            if (_panelTex != null) GUI.DrawTexture(new Rect(rect.x + 4, rect.y + 4, rect.width, rect.height), _panelTex);
+
+            // 파란색 배경 & 하늘색 테두리
+            GUI.color = new Color(0.12f, 0.25f, 0.55f, 0.95f);
+            if (_bluePanelTex != null) GUI.DrawTexture(rect, _bluePanelTex);
+            else GUI.Box(rect, "");
+            DrawBorder(rect, new Color(0.2f, 0.75f, 1f), 3);
+
+            // 헤더 바
+            Rect header = new Rect(rect.x, rect.y, rect.width, 38);
+            GUI.color = new Color(0.15f, 0.45f, 0.85f);
+            if (_panelTex != null) GUI.DrawTexture(header, _panelTex);
+
+            GUI.color = Color.white;
+            GUIStyle headerStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
                 fontStyle = FontStyle.Bold,
                 fontSize = 14
             };
-            mainTitle.normal.textColor = new Color(0.15f, 0.15f, 0.15f);
-            GUILayout.Label("FALLING DODGER", mainTitle);
+            headerStyle.normal.textColor = Color.white;
+            GUI.Label(header, "PILOT STATUS", headerStyle);
 
-            GUIStyle subTitle = new GUIStyle(GUI.skin.label)
+            // 현재 비행기 외형 렌더링
+            string shipColor = UpgradeManager.Instance != null ? UpgradeManager.Instance.CurrentShipColor : "blue";
+            Texture2D curShipTex = GetShipTexture(shipColor);
+            if (curShipTex != null)
+            {
+                Rect shipRect = new Rect(rect.x + (rect.width - 90) / 2, rect.y + 50, 90, 80);
+                GUI.DrawTexture(shipRect, curShipTex, ScaleMode.ScaleToFit);
+            }
+
+            // 비행기 이름
+            GUIStyle shipNameStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = 10
+                fontStyle = FontStyle.Bold,
+                fontSize = 13
             };
-            subTitle.normal.textColor = Color.gray;
-            GUILayout.Label("Evolution & Upgrade", subTitle);
-            GUILayout.Space(14);
+            shipNameStyle.normal.textColor = new Color(0.9f, 0.95f, 1f);
+            string shipDisplayName = GetShipDisplayName(shipColor);
+            GUI.Label(new Rect(rect.x + 10, rect.y + 135, rect.width - 20, 24), shipDisplayName, shipNameStyle);
 
-            if (GUILayout.Button("Start game", _redBtnStyle, GUILayout.Height(42)))
-            {
-                _gameManager.OpenStageSelect();
-            }
-            GUILayout.Space(6);
-
-            if (GUILayout.Button("Stage Select", _greyBtnStyle, GUILayout.Height(34)))
-            {
-                _gameManager.OpenStageSelect();
-            }
-            GUILayout.Space(8);
-
-            GUIStyle hintStyle = new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 10
-            };
-            hintStyle.normal.textColor = new Color(0.3f, 0.3f, 0.3f);
-            GUILayout.Label("A / D 이동  |  ESC 일시정지", hintStyle);
-
-            GUILayout.EndArea();
-        }
-        #endregion
-
-        #region 2. 스테이지 선택 화면 (Blue Window)
-        private void RenderStageSelectWindow()
-        {
-            float w = 360f;
-            float h = 320f;
-            float x = (Screen.width - w) / 2;
-            float y = (Screen.height - h) / 2;
-            Rect rect = new Rect(x, y, w, h);
-
-            DrawKenneyWindow(rect, "SELECT STAGE", new Color(0.18f, 0.55f, 0.88f));
-
-            GUILayout.BeginArea(new Rect(x + 18, y + 46, w - 36, h - 55));
-
+            // 보유 골드 표시
+            int gold = _gameManager != null ? _gameManager.CurrentGold : 0;
             GUIStyle goldStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 17
+            };
+            goldStyle.normal.textColor = new Color(1f, 0.88f, 0.2f);
+            GUI.Label(new Rect(rect.x + 10, rect.y + 165, rect.width - 20, 30), $"★ {gold:N0} GOLD", goldStyle);
+
+            // 구분선
+            DrawHorizontalLine(new Rect(rect.x + 20, rect.y + 205, rect.width - 40, 2), new Color(0.3f, 0.5f, 0.8f, 0.6f));
+
+            // 세부 스탯 표시
+            float statY = rect.y + 220;
+            float rowH = 46;
+
+            DrawStatRow(rect.x + 25, statY + rowH * 0, rect.width - 50, "최대 체력 (HP)", UpgradeType.MaxHealth, new Color(1f, 0.4f, 0.4f));
+            DrawStatRow(rect.x + 25, statY + rowH * 1, rect.width - 50, "이동 속도 (SPD)", UpgradeType.MoveSpeed, new Color(0.4f, 0.9f, 1f));
+            DrawStatRow(rect.x + 25, statY + rowH * 2, rect.width - 50, "무적 시간 (INV)", UpgradeType.Invincibility, new Color(1f, 0.9f, 0.3f));
+            DrawStatRow(rect.x + 25, statY + rowH * 3, rect.width - 50, "임시 실드 (SHD)", UpgradeType.MaxShield, new Color(0.5f, 0.7f, 1f));
+            DrawStatRow(rect.x + 25, statY + rowH * 4, rect.width - 50, "회피 확률 (DDG)", UpgradeType.DodgeChance, new Color(0.5f, 1f, 0.5f));
+            DrawStatRow(rect.x + 25, statY + rowH * 5, rect.width - 50, "골드 배율 (GLD)", UpgradeType.GoldMultiplier, new Color(1f, 0.8f, 0.2f));
+
+            // 하단 팁 문구
+            GUIStyle tipStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 11
+            };
+            tipStyle.normal.textColor = new Color(0.7f, 0.85f, 1f, 0.8f);
+            GUI.Label(new Rect(rect.x + 10, rect.y + 590, rect.width - 20, 30), "[SHOP]에서 골드로 스탯을 강화하세요!", tipStyle);
+        }
+
+        private void DrawStatRow(float x, float y, float w, string label, UpgradeType type, Color color)
+        {
+            string valStr = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetStatDisplayString(type) : "-";
+            int lv = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetLevel(type) : 0;
+
+            GUIStyle nameStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontSize = 12
+            };
+            nameStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(x, y, w * 0.55f, 22), label, nameStyle);
+
+            GUIStyle valStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleRight,
                 fontStyle = FontStyle.Bold,
+                fontSize = 12
+            };
+            valStyle.normal.textColor = color;
+            GUI.Label(new Rect(x + w * 0.55f, y, w * 0.45f, 22), valStr, valStyle);
+
+            // 레벨 표시 바
+            GUIStyle lvStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontSize = 10
+            };
+            lvStyle.normal.textColor = new Color(0.7f, 0.75f, 0.85f);
+            GUI.Label(new Rect(x, y + 20, w, 18), $"Lv.{lv}", lvStyle);
+        }
+
+        /// <summary>
+        /// [중앙 상단] 게임 타이틀 로고 박스 (빨간 배경 + 빨간 테두리)
+        /// 추천 타이틀: ASTRO SURVIVOR: EVOLUTION
+        /// </summary>
+        private void DrawGameTitleBox(Rect rect)
+        {
+            // 그림자
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            if (_panelTex != null) GUI.DrawTexture(new Rect(rect.x + 5, rect.y + 5, rect.width, rect.height), _panelTex);
+
+            // 빨간색 배경
+            GUI.color = new Color(0.85f, 0.18f, 0.22f, 0.95f);
+            if (_redPanelTex != null) GUI.DrawTexture(rect, _redPanelTex);
+            else GUI.Box(rect, "");
+
+            // 빨간 테두리
+            DrawBorder(rect, new Color(1f, 0.35f, 0.35f), 4);
+
+            GUI.color = Color.white;
+
+            // 메인 타이틀 로고
+            GUIStyle mainTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 36
+            };
+            mainTitleStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(rect.x, rect.y + 30, rect.width, 50), "ASTRO SURVIVOR", mainTitleStyle);
+
+            // 서브 타이틀
+            GUIStyle subTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 17
+            };
+            subTitleStyle.normal.textColor = new Color(1f, 0.9f, 0.3f);
+            GUI.Label(new Rect(rect.x, rect.y + 88, rect.width, 28), "EVOLUTION & UPGRADE", subTitleStyle);
+
+            // 슬로건 설명 문구
+            GUIStyle sloganStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 13
+            };
+            sloganStyle.normal.textColor = new Color(0.95f, 0.95f, 0.95f, 0.9f);
+            GUI.Label(new Rect(rect.x, rect.y + 130, rect.width, 24), "4단계 패턴 진화형 우주 탄막 회피 & 인크레멘탈 성장 아케이드", sloganStyle);
+        }
+        #endregion
+
+        #region 2. [신규 구현] 상점 화면 (Shop Window)
+        private void RenderShopWindow()
+        {
+            Rect rect = new Rect(140, 45, 1000, 630);
+            DrawKenneyWindow(rect, "INCRIMENTAL SHOP - UPGRADE YOUR SHIP", new Color(0.88f, 0.65f, 0.15f));
+
+            int curGold = _gameManager != null ? _gameManager.CurrentGold : 0;
+
+            // 상단 보유 골드 바
+            GUIStyle goldHeaderStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 18
+            };
+            goldHeaderStyle.normal.textColor = new Color(1f, 0.88f, 0.2f);
+            GUI.Label(new Rect(rect.x, rect.y + 55, rect.width, 32), $"보유 골드: {curGold:N0} G", goldHeaderStyle);
+
+            // 6개 스탯 업그레이드 슬롯 (2열 x 3행)
+            UpgradeType[] types = (UpgradeType[])Enum.GetValues(typeof(UpgradeType));
+            float startX = rect.x + 40;
+            float startY = rect.y + 100;
+            float cardW = 445;
+            float cardH = 115;
+            float gapX = 30;
+            float gapY = 18;
+
+            for (int i = 0; i < types.Length; i++)
+            {
+                UpgradeType t = types[i];
+                int col = i % 2;
+                int row = i / 2;
+                float cx = startX + col * (cardW + gapX);
+                float cy = startY + row * (cardH + gapY);
+
+                DrawUpgradeCard(new Rect(cx, cy, cardW, cardH), t, curGold);
+            }
+
+            // 하단 뒤로가기 버튼
+            Rect backBtnRect = new Rect(rect.x + (rect.width - 240) / 2, rect.y + 560, 240, 48);
+            if (GUI.Button(backBtnRect, "BACK TO TITLE", _greyBtnStyle))
+            {
+                _gameManager.GoToTitle();
+            }
+        }
+
+        private void DrawUpgradeCard(Rect cardRect, UpgradeType type, int currentGold)
+        {
+            // 카드 배경
+            GUI.color = new Color(0.18f, 0.22f, 0.28f, 0.95f);
+            if (_panelTex != null) GUI.DrawTexture(cardRect, _panelTex);
+            DrawBorder(cardRect, new Color(0.35f, 0.45f, 0.6f), 2);
+            GUI.color = Color.white;
+
+            int lv = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetLevel(type) : 0;
+            int maxLv = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetMaxLevel(type) : 5;
+            int cost = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetCost(type) : 0;
+            string uName = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetUpgradeName(type) : type.ToString();
+            string curStat = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetStatDisplayString(type) : "-";
+
+            bool isMax = lv >= maxLv;
+            bool canAfford = currentGold >= cost && !isMax;
+
+            // 스탯 이름 & 레벨
+            GUIStyle titleStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontStyle = FontStyle.Bold,
+                fontSize = 14
+            };
+            titleStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(cardRect.x + 18, cardRect.y + 14, 250, 24), uName, titleStyle);
+
+            GUIStyle lvStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontSize = 12
+            };
+            lvStyle.normal.textColor = isMax ? new Color(1f, 0.8f, 0.2f) : new Color(0.7f, 0.85f, 1f);
+            string lvText = isMax ? $"MAX LEVEL ({lv})" : $"Lv. {lv} / {maxLv}";
+            GUI.Label(new Rect(cardRect.x + 18, cardRect.y + 40, 250, 20), lvText, lvStyle);
+
+            // 현재 수치
+            GUIStyle curStatStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontStyle = FontStyle.Bold,
+                fontSize = 13
+            };
+            curStatStyle.normal.textColor = new Color(0.4f, 0.95f, 0.5f);
+            GUI.Label(new Rect(cardRect.x + 18, cardRect.y + 70, 250, 24), $"현재: {curStat}", curStatStyle);
+
+            // 강화 버튼
+            Rect btnRect = new Rect(cardRect.x + cardRect.width - 150, cardRect.y + 30, 134, 54);
+            if (isMax)
+            {
+                GUI.color = new Color(0.6f, 0.6f, 0.6f);
+                GUI.Box(btnRect, "최대 강화", _greyBtnStyle);
+                GUI.color = Color.white;
+            }
+            else
+            {
+                GUIStyle btnStyle = canAfford ? _blueBtnStyle : _greyBtnStyle;
+                string btnLabel = $"{cost:N0} G\n[강화]";
+                if (GUI.Button(btnRect, btnLabel, btnStyle))
+                {
+                    if (canAfford && UpgradeManager.Instance != null)
+                    {
+                        UpgradeManager.Instance.TryUpgrade(type, _gameManager);
+                    }
+                }
+            }
+        }
+        #endregion
+
+        #region 3. [신규 구현] 비행기(캐릭터) 외형 선택 (Ship Select / Hangar)
+        private void RenderShipSelectWindow()
+        {
+            Rect rect = new Rect(140, 50, 1000, 620);
+            DrawKenneyWindow(rect, "HANGAR - SELECT YOUR SHIP", new Color(0.2f, 0.6f, 0.95f));
+
+            GUIStyle tipStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 13
+            };
+            tipStyle.normal.textColor = new Color(0.85f, 0.9f, 1f);
+            GUI.Label(new Rect(rect.x, rect.y + 55, rect.width, 24), "출격할 전투기의 도색과 모델을 선택하세요! (인게임에 실시간 적용)", tipStyle);
+
+            string currentSelected = UpgradeManager.Instance != null ? UpgradeManager.Instance.CurrentShipColor : "blue";
+
+            float startX = rect.x + 40;
+            float cardW = 210;
+            float gap = 26;
+            float cardH = 390;
+            float startY = rect.y + 100;
+
+            for (int i = 0; i < UpgradeManager.SHIP_COLORS.Length; i++)
+            {
+                string colorKey = UpgradeManager.SHIP_COLORS[i];
+                string name = UpgradeManager.SHIP_NAMES[i];
+                Texture2D tex = GetShipTexture(colorKey);
+                bool isSelected = colorKey.Equals(currentSelected, StringComparison.OrdinalIgnoreCase);
+
+                Rect cardRect = new Rect(startX + i * (cardW + gap), startY, cardW, cardH);
+                DrawShipCard(cardRect, colorKey, name, tex, isSelected);
+            }
+
+            // 하단 뒤로가기 버튼
+            Rect backBtnRect = new Rect(rect.x + (rect.width - 240) / 2, rect.y + 535, 240, 48);
+            if (GUI.Button(backBtnRect, "BACK TO TITLE", _greyBtnStyle))
+            {
+                _gameManager.GoToTitle();
+            }
+        }
+
+        private void DrawShipCard(Rect cardRect, string colorKey, string name, Texture2D tex, bool isSelected)
+        {
+            GUI.color = isSelected ? new Color(0.15f, 0.35f, 0.65f, 0.95f) : new Color(0.18f, 0.22f, 0.28f, 0.95f);
+            if (_panelTex != null) GUI.DrawTexture(cardRect, _panelTex);
+
+            Color borderColor = isSelected ? new Color(0.2f, 0.85f, 1f) : new Color(0.35f, 0.45f, 0.55f);
+            DrawBorder(cardRect, borderColor, isSelected ? 3 : 2);
+            GUI.color = Color.white;
+
+            // 비행기 이름
+            GUIStyle nameStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 14
+            };
+            nameStyle.normal.textColor = isSelected ? new Color(0.3f, 0.9f, 1f) : Color.white;
+            GUI.Label(new Rect(cardRect.x + 10, cardRect.y + 20, cardRect.width - 20, 24), name, nameStyle);
+
+            // 비행기 텍스처
+            if (tex != null)
+            {
+                Rect imgRect = new Rect(cardRect.x + (cardRect.width - 120) / 2, cardRect.y + 70, 120, 120);
+                GUI.DrawTexture(imgRect, tex, ScaleMode.ScaleToFit);
+            }
+
+            // 설명 라벨
+            GUIStyle descStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
                 fontSize = 11
             };
-            goldStyle.normal.textColor = new Color(0.85f, 0.65f, 0.1f);
-            GUILayout.Label($"GOLD: {_gameManager.CurrentGold} G", goldStyle);
-            GUILayout.Space(6);
+            descStyle.normal.textColor = new Color(0.75f, 0.8f, 0.9f);
+            GUI.Label(new Rect(cardRect.x + 10, cardRect.y + 220, cardRect.width - 20, 40), $"특수 코팅: {colorKey.ToUpper()}\n우주선 외형 즉시 변경", descStyle);
 
-            string s1Stars = GetStarString(1);
-            if (GUILayout.Button($"Stage 1 : Normal  {s1Stars}", _blueBtnStyle, GUILayout.Height(36)))
+            // 선택 버튼
+            Rect btnRect = new Rect(cardRect.x + 20, cardRect.y + 300, cardRect.width - 40, 50);
+            if (isSelected)
             {
-                _gameManager.StartStage(1);
+                GUI.color = new Color(0.4f, 0.9f, 0.4f);
+                GUI.Box(btnRect, "장착 중 (ACTIVE)", _greenBtnStyle);
+                GUI.color = Color.white;
             }
-            GUILayout.Space(4);
+            else
+            {
+                if (GUI.Button(btnRect, "선택하기", _blueBtnStyle))
+                {
+                    if (UpgradeManager.Instance != null)
+                    {
+                        UpgradeManager.Instance.CurrentShipColor = colorKey;
+                    }
+                }
+            }
+        }
+        #endregion
 
-            string s2Stars = GetStarString(2);
-            if (GUILayout.Button($"Stage 2 : Diagonal  {s2Stars}", _blueBtnStyle, GUILayout.Height(36)))
-            {
-                _gameManager.StartStage(2);
-            }
-            GUILayout.Space(4);
+        #region 4. [신규 구현] 옵션 화면 (Options Window)
+        private void RenderOptionsWindow()
+        {
+            Rect rect = new Rect(340, 80, 600, 540);
+            DrawKenneyWindow(rect, "GAME OPTIONS", new Color(0.25f, 0.75f, 0.45f));
 
-            string s3Stars = GetStarString(3);
-            if (GUILayout.Button($"Stage 3 : Reverse  {s3Stars}", _blueBtnStyle, GUILayout.Height(36)))
-            {
-                _gameManager.StartStage(3);
-            }
-            GUILayout.Space(4);
+            GUILayout.BeginArea(new Rect(rect.x + 40, rect.y + 60, rect.width - 80, rect.height - 80));
 
-            string s4Stars = GetStarString(4);
-            if (GUILayout.Button($"Stage 4 : Chaos  {s4Stars}", _redBtnStyle, GUILayout.Height(36)))
+            // 해상도 안내
+            GUIStyle infoHeader = new GUIStyle(GUI.skin.label)
             {
-                _gameManager.StartStage(4);
+                fontStyle = FontStyle.Bold,
+                fontSize = 14
+            };
+            infoHeader.normal.textColor = new Color(0.3f, 0.9f, 1f);
+            GUILayout.Label("화면 설정 (Screen Resolution)", infoHeader);
+
+            GUIStyle infoBody = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 12
+            };
+            infoBody.normal.textColor = Color.white;
+            GUILayout.Label("• 목표 해상도: 1280 x 720 (16:9 가로 고정 비율)\n• 창 모드 / 전체 화면에서도 가상 매트릭스로 비율이 유지됩니다.", infoBody);
+            GUILayout.Space(16);
+
+            // BGM 볼륨
+            GUILayout.Label($"BGM 볼륨 : {Mathf.RoundToInt(_bgmVolume * 100)}%", infoHeader);
+            _bgmVolume = GUILayout.HorizontalSlider(_bgmVolume, 0f, 1f);
+            GUILayout.Space(12);
+
+            // SFX 볼륨
+            GUILayout.Label($"SFX 효과음 : {Mathf.RoundToInt(_sfxVolume * 100)}%", infoHeader);
+            _sfxVolume = GUILayout.HorizontalSlider(_sfxVolume, 0f, 1f);
+            GUILayout.Space(16);
+
+            // 조작키 안내
+            GUILayout.Label("조작 방법 (Key Controls)", infoHeader);
+            GUILayout.Label("• 좌우 이동: A / D 키 또는 ← / → 방향키\n• 일시정지 / 메뉴 뒤로가기: ESC 키\n• 스테이지 클리어 조건: 30초 동안 탄막을 피해 생존", infoBody);
+            GUILayout.Space(24);
+
+            if (GUILayout.Button("BACK TO TITLE", _greyBtnStyle, GUILayout.Height(46)))
+            {
+                _gameManager.GoToTitle();
             }
+
+            GUILayout.EndArea();
+        }
+        #endregion
+
+        #region 5. 스테이지 선택 창 (Stage Select Window)
+        private void RenderStageSelectWindow()
+        {
+            float w = 500f;
+            float h = 480f;
+            float x = (DESIGN_WIDTH - w) / 2;
+            float y = (DESIGN_HEIGHT - h) / 2;
+            Rect rect = new Rect(x, y, w, h);
+
+            DrawKenneyWindow(rect, "SELECT STAGE", new Color(0.2f, 0.55f, 0.95f));
+
+            GUILayout.BeginArea(new Rect(x + 30, y + 55, w - 60, h - 70));
+
+            GUIStyle tip = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 12
+            };
+            tip.normal.textColor = Color.gray;
+            GUILayout.Label("도전할 난이도 스테이지를 선택하세요", tip);
+            GUILayout.Space(12);
+
+            string[] stageNames = {
+                "1단계: 수직 기본 낙하 (초급)",
+                "2단계: 사선 낙하 & 거대화 (중급)",
+                "3단계: 경고 표시 & 하단 역류 (상급)",
+                "4단계: 카오스 난사 & 총력전 (극악)"
+            };
+
+            for (int s = 1; s <= 4; s++)
+            {
+                int stars = _gameManager.GetBestStars(s);
+                string starIcons = GetStarString(stars);
+                string btnText = $"{stageNames[s - 1]}\n최고 기록: {starIcons}";
+
+                GUIStyle btnStyle = (s == _gameManager.CurrentStage) ? _blueBtnStyle : _greyBtnStyle;
+
+                if (GUILayout.Button(btnText, btnStyle, GUILayout.Height(58)))
+                {
+                    _gameManager.StartStage(s);
+                }
+                GUILayout.Space(8);
+            }
+
             GUILayout.Space(8);
-
-            if (GUILayout.Button("Cancel", _greyBtnStyle, GUILayout.Height(30)))
+            if (GUILayout.Button("TITLE MENU", _greyBtnStyle, GUILayout.Height(40)))
             {
                 _gameManager.GoToTitle();
             }
@@ -450,183 +807,318 @@ namespace FallingDodger.UI
             GUILayout.EndArea();
         }
 
-        private string GetStarString(int stage)
+        private string GetStarString(int count)
         {
-            int stars = _gameManager.GetBestStars(stage);
-            switch (stars)
-            {
-                case 3: return "[★★★]";
-                case 2: return "[★★☆]";
-                case 1: return "[★☆☆]";
-                default: return "[☆☆☆]";
-            }
+            if (count <= 0) return "미달성";
+            string s = "";
+            for (int i = 0; i < count; i++) s += "★ ";
+            for (int i = count; i < 3; i++) s += "☆ ";
+            return s.Trim();
         }
         #endregion
 
-        #region 3. 일시정지 화면 (Green Options Window)
+        #region 6. 인게임 상단 3단 반응형 HUD (1280x720 기준)
+        private void RenderInGameHUD()
+        {
+            float topY = 16f;
+            float barH = 50f;
+
+            // [좌측]: 골드 바 (X = 40, W = 220)
+            Rect goldRect = new Rect(40, topY, 220, barH);
+            DrawHUDBox(goldRect);
+            int gold = _gameManager != null ? _gameManager.CurrentGold : 0;
+            GUIStyle goldStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 15
+            };
+            goldStyle.normal.textColor = new Color(1f, 0.88f, 0.2f);
+            GUI.Label(goldRect, $"★ {gold:N0} G", goldStyle);
+
+            // [중앙]: 진행도 프로그레스 바 (X = 290, W = 700)
+            Rect progressRect = new Rect(290, topY, 700, barH);
+            DrawHUDBox(progressRect);
+
+            float survTime = _gameManager != null ? _gameManager.SurvivalTime : 0f;
+            float clearTime = _gameManager != null ? _gameManager.StageClearTime : 30f;
+            float ratio = Mathf.Clamp01(survTime / clearTime);
+            int curStage = _gameManager != null ? _gameManager.CurrentStage : 1;
+
+            // 내부 Fill 바
+            Rect fillTrack = new Rect(progressRect.x + 12, progressRect.y + 12, progressRect.width - 24, progressRect.height - 24);
+            GUI.color = new Color(0.15f, 0.15f, 0.15f, 0.8f);
+            if (_panelTex != null) GUI.DrawTexture(fillTrack, _panelTex);
+
+            Rect fillBar = new Rect(fillTrack.x, fillTrack.y, fillTrack.width * ratio, fillTrack.height);
+            GUI.color = new Color(0.2f, 0.7f, 1f);
+            if (_blueBtnTex != null) GUI.DrawTexture(fillBar, _blueBtnTex);
+            GUI.color = Color.white;
+
+            // 라벨 오버레이
+            GUIStyle progStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 13
+            };
+            progStyle.normal.textColor = Color.white;
+            GUI.Label(progressRect, $"STAGE {curStage}   |   생존: {survTime:F1}s / {clearTime:F0}s  ({Mathf.RoundToInt(ratio * 100)}%)", progStyle);
+
+            // [우측]: 체력 및 실드 아이콘 (X = 1020, W = 220)
+            Rect lifeRect = new Rect(1020, topY, 220, barH);
+            DrawHUDBox(lifeRect);
+
+            int hp = _playerStats != null ? _playerStats.CurrentHealth : 3;
+            int maxHp = _playerStats != null ? _playerStats.MaxHealth : 3;
+            int shield = _playerStats != null ? _playerStats.CurrentShield : 0;
+
+            GUIStyle lifeStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 13
+            };
+            lifeStyle.normal.textColor = new Color(1f, 0.35f, 0.35f);
+
+            string lifeStr = $"HP: {hp}/{maxHp}";
+            if (shield > 0) lifeStr += $"  (SHD: +{shield})";
+            GUI.Label(lifeRect, lifeStr, lifeStyle);
+        }
+
+        private void DrawHUDBox(Rect rect)
+        {
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            if (_panelTex != null) GUI.DrawTexture(new Rect(rect.x + 3, rect.y + 3, rect.width, rect.height), _panelTex);
+
+            GUI.color = new Color(0.15f, 0.2f, 0.28f, 0.9f);
+            if (_panelTex != null) GUI.DrawTexture(rect, _panelTex);
+            DrawBorder(rect, new Color(0.3f, 0.45f, 0.65f), 2);
+            GUI.color = Color.white;
+        }
+        #endregion
+
+        #region 7. 일시정지, 게임오버, 스테이지 클리어 팝업
         private void RenderPauseWindow()
         {
-            float w = 280f;
-            float h = 230f;
-            float x = (Screen.width - w) / 2;
-            float y = (Screen.height - h) / 2;
+            float w = 380f;
+            float h = 280f;
+            float x = (DESIGN_WIDTH - w) / 2;
+            float y = (DESIGN_HEIGHT - h) / 2;
             Rect rect = new Rect(x, y, w, h);
 
-            DrawKenneyWindow(rect, "PAUSED", new Color(0.25f, 0.72f, 0.42f));
+            DrawKenneyWindow(rect, "PAUSED", new Color(0.2f, 0.7f, 0.35f));
 
-            GUILayout.BeginArea(new Rect(x + 20, y + 50, w - 40, h - 60));
+            GUILayout.BeginArea(new Rect(x + 30, y + 60, w - 60, h - 80));
 
-            if (GUILayout.Button("Resume", _greenBtnStyle, GUILayout.Height(38)))
+            if (GUILayout.Button("RESUME (계속하기)", _greenBtnStyle, GUILayout.Height(46)))
             {
                 _gameManager.ResumeGame();
             }
-            GUILayout.Space(6);
+            GUILayout.Space(10);
 
-            if (GUILayout.Button("Stage Select", _blueBtnStyle, GUILayout.Height(34)))
+            if (GUILayout.Button("OPTIONS (옵션)", _blueBtnStyle, GUILayout.Height(42)))
             {
-                _gameManager.OpenStageSelect();
+                _gameManager.OpenOptions();
             }
-            GUILayout.Space(6);
+            GUILayout.Space(10);
 
-            if (GUILayout.Button("Quit to Title", _greyBtnStyle, GUILayout.Height(32)))
+            if (GUILayout.Button("TITLE (타이틀로)", _greyBtnStyle, GUILayout.Height(42)))
             {
                 _gameManager.GoToTitle();
             }
 
             GUILayout.EndArea();
         }
-        #endregion
 
-        #region 4. 스테이지 클리어 팝업 (Level Reward 별 3개 연출)
-        private void RenderStageClearWindow()
+        private void RenderGameOverWindow()
         {
-            float w = 290f;
-            float h = 220f;
-            float x = (Screen.width - w) / 2;
-            float y = (Screen.height - h) / 2;
+            float w = 420f;
+            float h = 320f;
+            float x = (DESIGN_WIDTH - w) / 2;
+            float y = (DESIGN_HEIGHT - h) / 2;
             Rect rect = new Rect(x, y, w, h);
 
-            // 상단 별 3개 아이콘 (창 위로 돌출 배치)
-            float starY = y - 26;
-            int earnedStars = _gameManager.LastEarnedStars;
+            DrawKenneyWindow(rect, "GAME OVER", new Color(0.85f, 0.2f, 0.2f));
 
-            DrawStarIcon(new Rect(x + (w / 2) - 44, starY + 6, 28, 28), earnedStars >= 1);
-            DrawStarIcon(new Rect(x + (w / 2) - 17, starY, 34, 34), earnedStars >= 2);
-            DrawStarIcon(new Rect(x + (w / 2) + 16, starY + 6, 28, 28), earnedStars >= 3);
+            GUILayout.BeginArea(new Rect(x + 30, y + 60, w - 60, h - 80));
 
-            DrawKenneyWindow(rect, $"STAGE {_gameManager.CurrentStage} CLEAR!", new Color(0.18f, 0.55f, 0.88f));
+            GUIStyle failStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 18
+            };
+            failStyle.normal.textColor = new Color(0.9f, 0.2f, 0.2f);
+            GUILayout.Label("MISSION FAILED", failStyle);
 
-            GUILayout.BeginArea(new Rect(x + 18, y + 46, w - 36, h - 55));
+            GUIStyle descStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 12
+            };
+            descStyle.normal.textColor = Color.gray;
+            GUILayout.Label($"생존 시간: {_gameManager.SurvivalTime:F1}초\n상점에서 스탯을 강화해 다시 도전하세요!", descStyle);
+            GUILayout.Space(14);
 
-            GUIStyle rewardBox = new GUIStyle(GUI.skin.box);
-            rewardBox.normal.textColor = new Color(0.1f, 0.1f, 0.1f);
-            rewardBox.fontStyle = FontStyle.Bold;
-            rewardBox.alignment = TextAnchor.MiddleCenter;
+            if (GUILayout.Button("RETRY (재시도)", _redBtnStyle, GUILayout.Height(44)))
+            {
+                _gameManager.RestartCurrentStage();
+            }
+            GUILayout.Space(8);
 
-            string rewardMsg = $"Your reward\n+{_gameManager.LastAwardedGold} PTS / GOLD";
+            if (GUILayout.Button("SHOP (상점 가기)", _yellowBtnStyle, GUILayout.Height(40)))
+            {
+                _gameManager.OpenShop();
+            }
+            GUILayout.Space(8);
+
+            if (GUILayout.Button("TITLE (타이틀)", _greyBtnStyle, GUILayout.Height(36)))
+            {
+                _gameManager.GoToTitle();
+            }
+
+            GUILayout.EndArea();
+        }
+
+        private void RenderStageClearWindow()
+        {
+            float w = 460f;
+            float h = 400f;
+            float x = (DESIGN_WIDTH - w) / 2;
+            float y = (DESIGN_HEIGHT - h) / 2;
+            Rect rect = new Rect(x, y, w, h);
+
+            DrawKenneyWindow(rect, "STAGE CLEAR!", new Color(0.15f, 0.55f, 0.95f));
+
+            GUILayout.BeginArea(new Rect(x + 30, y + 55, w - 60, h - 70));
+
+            GUIStyle title = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 20
+            };
+            title.normal.textColor = new Color(0.2f, 0.8f, 1f);
+            GUILayout.Label($"STAGE {_gameManager.CurrentStage} CLEARED!", title);
+            GUILayout.Space(10);
+
+            // 별점 3개 표시
+            GUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            int stars = _gameManager.LastEarnedStars;
+            for (int i = 1; i <= 3; i++)
+            {
+                DrawStarIcon(i <= stars);
+                GUILayout.Space(8);
+            }
+            GUILayout.FlexibleSpace();
+            GUILayout.EndHorizontal();
+            GUILayout.Space(10);
+
+            // 보상 골드 안내
+            GUIStyle goldRewardStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold,
+                fontSize = 14
+            };
             if (_gameManager.IsNewStarRecord)
             {
-                rewardMsg = $"★ NEW RECORD! ★\n+{_gameManager.LastAwardedGold} BONUS GOLD!";
+                goldRewardStyle.normal.textColor = new Color(1f, 0.85f, 0.1f);
+                GUILayout.Label($"★ 신규 별 달성 보너스: +{_gameManager.LastAwardedGold} G!", goldRewardStyle);
             }
-            else if (_gameManager.LastAwardedGold == 0)
+            else
             {
-                rewardMsg = $"Clear Complete!\n(Previous Record: {GetStarString(_gameManager.CurrentStage)})";
+                goldRewardStyle.normal.textColor = Color.gray;
+                GUILayout.Label("이미 최고 별점을 달성한 스테이지입니다.", goldRewardStyle);
             }
-
-            GUILayout.Box(rewardMsg, rewardBox, GUILayout.Height(46));
-            GUILayout.Space(8);
+            GUILayout.Space(16);
 
             if (_gameManager.CurrentStage < 4)
             {
-                if (GUILayout.Button("Next Stage (▶)", _greenBtnStyle, GUILayout.Height(34)))
+                if (GUILayout.Button("NEXT STAGE (다음 단계)", _blueBtnStyle, GUILayout.Height(44)))
                 {
                     _gameManager.NextStage();
                 }
+                GUILayout.Space(8);
             }
-            else
-            {
-                GUIStyle allClearStyle = new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.MiddleCenter,
-                    fontStyle = FontStyle.Bold,
-                    fontSize = 11
-                };
-                allClearStyle.normal.textColor = new Color(0.85f, 0.65f, 0.1f);
-                GUILayout.Label("ALL STAGES CONQUERED!", allClearStyle);
-            }
-            GUILayout.Space(4);
 
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Retry (R)", _greyBtnStyle, GUILayout.Height(28)))
+            if (GUILayout.Button("SHOP (상점)", _yellowBtnStyle, GUILayout.Height(38)))
             {
-                _gameManager.RestartCurrentStage();
+                _gameManager.OpenShop();
             }
-            if (GUILayout.Button("Stage Select", _blueBtnStyle, GUILayout.Height(28)))
+            GUILayout.Space(8);
+
+            if (GUILayout.Button("STAGE SELECT (목록)", _greyBtnStyle, GUILayout.Height(36)))
             {
                 _gameManager.OpenStageSelect();
             }
-            GUILayout.EndHorizontal();
 
             GUILayout.EndArea();
         }
 
-        private void DrawStarIcon(Rect starRect, bool isFilled)
+        private void DrawStarIcon(bool filled)
         {
-            GUI.color = Color.white;
-            Texture2D tex = isFilled ? _starFilledTex : _starEmptyTex;
+            Texture2D tex = filled ? _starFilledTex : _starEmptyTex;
             if (tex != null)
             {
-                GUI.DrawTexture(starRect, tex, ScaleMode.ScaleToFit);
+                Rect r = GUILayoutUtility.GetRect(38, 38);
+                GUI.color = filled ? new Color(1f, 0.85f, 0.1f) : new Color(0.5f, 0.5f, 0.5f);
+                GUI.DrawTexture(r, tex, ScaleMode.ScaleToFit);
+                GUI.color = Color.white;
             }
             else
             {
-                GUIStyle st = new GUIStyle(GUI.skin.label)
-                {
-                    alignment = TextAnchor.MiddleCenter,
-                    fontSize = 20
-                };
-                st.normal.textColor = isFilled ? Color.yellow : Color.gray;
-                GUI.Label(starRect, "★", st);
+                GUILayout.Label(filled ? "★" : "☆", GUILayout.Width(30));
             }
         }
         #endregion
 
-        #region 5. 게임 오버 팝업 (Red Window)
-        private void RenderGameOverWindow()
+        #region 그래픽 보조 유틸리티
+        private void DrawBorder(Rect rect, Color color, int thickness)
         {
-            float w = 260f;
-            float h = 180f;
-            float x = (Screen.width - w) / 2;
-            float y = (Screen.height - h) / 2;
-            Rect rect = new Rect(x, y, w, h);
+            GUI.color = color;
+            // 상단
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, thickness), Texture2D.whiteTexture);
+            // 하단
+            GUI.DrawTexture(new Rect(rect.x, rect.y + rect.height - thickness, rect.width, thickness), Texture2D.whiteTexture);
+            // 좌측
+            GUI.DrawTexture(new Rect(rect.x, rect.y, thickness, rect.height), Texture2D.whiteTexture);
+            // 우측
+            GUI.DrawTexture(new Rect(rect.x + rect.width - thickness, rect.y, thickness, rect.height), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
 
-            DrawKenneyWindow(rect, "GAME OVER", new Color(0.88f, 0.22f, 0.25f));
+        private void DrawHorizontalLine(Rect rect, Color color)
+        {
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
 
-            GUILayout.BeginArea(new Rect(x + 18, y + 46, w - 36, h - 55));
-
-            GUIStyle infoStyle = new GUIStyle(GUI.skin.label)
+        private Texture2D GetShipTexture(string colorKey)
+        {
+            switch (colorKey.ToLower())
             {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 11,
-                fontStyle = FontStyle.Bold
-            };
-            infoStyle.normal.textColor = new Color(0.2f, 0.2f, 0.2f);
-            GUILayout.Label($"Survival: {_gameManager.SurvivalTime:F1}s", infoStyle);
-            GUILayout.Label($"Total Gold: {_gameManager.CurrentGold} G", infoStyle);
-            GUILayout.Space(10);
-
-            if (GUILayout.Button("Retry (R)", _redBtnStyle, GUILayout.Height(34)))
-            {
-                _gameManager.RestartCurrentStage();
+                case "green": return _shipGreenTex;
+                case "orange": return _shipOrangeTex;
+                case "red": return _shipRedTex;
+                case "blue":
+                default: return _shipBlueTex;
             }
-            GUILayout.Space(4);
+        }
 
-            if (GUILayout.Button("Stage Select", _greyBtnStyle, GUILayout.Height(28)))
+        private string GetShipDisplayName(string colorKey)
+        {
+            switch (colorKey.ToLower())
             {
-                _gameManager.OpenStageSelect();
+                case "green": return "Emerald Star (Green)";
+                case "orange": return "Solar Flame (Orange)";
+                case "red": return "Crimson Comet (Red)";
+                case "blue":
+                default: return "Astro Blue (Cruiser)";
             }
-
-            GUILayout.EndArea();
         }
         #endregion
     }

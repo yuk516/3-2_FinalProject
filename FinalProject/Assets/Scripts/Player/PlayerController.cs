@@ -7,32 +7,39 @@ using FallingDodger.Utils;
 namespace FallingDodger.Player
 {
     /// <summary>
-    /// 플레이어 이동 조작, 화면 경계 제한 및 비행 연출 제어
-    /// (New Input System과 Legacy Input을 모두 지원하여 프로젝트 설정에 구애받지 않고 즉시 작동합니다)
+    /// 플레이어 이동 조작, 화면 경계 제한 및 비행기 외형(스프라이트) 변경 컨트롤러
+    /// (New Input System과 Legacy Input을 동시 지원하여 오류 없이 동작)
     /// </summary>
     [RequireComponent(typeof(PlayerStats))]
     [RequireComponent(typeof(Rigidbody2D))]
     public class PlayerController : MonoBehaviour
     {
         [Header("이동 설정")]
-        [Tooltip("화면 좌우 외곽 여백")]
+        [Tooltip("화면 좌우 여백 패딩")]
         [SerializeField] private float _paddingX = 0.6f;
 
-        [Tooltip("화면 상하 여백 (기본값: 바닥 고정 또는 제한)")]
+        [Tooltip("화면 상하 여백 (기본값: 바닥 근처 고정)")]
         [SerializeField] private float _paddingY = 0.6f;
 
         [Tooltip("상하 이동 허용 여부 (기본: 좌우 이동 전용)")]
         [SerializeField] private bool _allowVerticalMovement = false;
 
-        [Header("비행 연출 (기울기)")]
-        [Tooltip("좌우 이동 시 비행기 뱅킹(기울기) 최대 각도")]
+        [Header("틸트 연출 (기울기)")]
+        [Tooltip("좌우 이동 시 비행기 뱅킹(회전) 최대 각도")]
         [SerializeField] private float _tiltAngle = 12f;
 
-        [Tooltip("기울기 회전 부드러움")]
+        [Tooltip("뱅킹 회전 복원 부드러움")]
         [SerializeField] private float _tiltSpeed = 10f;
+
+        [Header("외형 비행기 스프라이트")]
+        [SerializeField] private Sprite _shipBlue;
+        [SerializeField] private Sprite _shipGreen;
+        [SerializeField] private Sprite _shipOrange;
+        [SerializeField] private Sprite _shipRed;
 
         private PlayerStats _stats;
         private Rigidbody2D _rb;
+        private SpriteRenderer _spriteRenderer;
         private float _horizontalInput;
         private float _verticalInput;
         private Vector2 _targetVelocity;
@@ -41,11 +48,70 @@ namespace FallingDodger.Player
         {
             _stats = GetComponent<PlayerStats>();
             _rb = GetComponent<Rigidbody2D>();
+            _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
 
-            // 2D 물리 기본 설정
+            // 2D 물리 기본 세팅
             _rb.gravityScale = 0f;
             _rb.constraints = RigidbodyConstraints2D.FreezeRotation;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+            LoadShipSprites();
+        }
+
+        private void LoadShipSprites()
+        {
+#if UNITY_EDITOR
+            if (_shipBlue == null)
+                _shipBlue = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue.png");
+            if (_shipGreen == null)
+                _shipGreen = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_green.png");
+            if (_shipOrange == null)
+                _shipOrange = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_orange.png");
+            if (_shipRed == null)
+                _shipRed = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_red.png");
+#endif
+        }
+
+        /// <summary>
+        /// 비행기 색상에 맞춰 스프라이트 교체
+        /// </summary>
+        public void SetShipColor(string colorName)
+        {
+            if (_spriteRenderer == null)
+            {
+                _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+            }
+            if (_spriteRenderer == null) return;
+
+            Sprite target = _shipBlue;
+            switch (colorName.ToLower())
+            {
+                case "green":
+                    target = _shipGreen != null ? _shipGreen : _shipBlue;
+                    break;
+                case "orange":
+                    target = _shipOrange != null ? _shipOrange : _shipBlue;
+                    break;
+                case "red":
+                    target = _shipRed != null ? _shipRed : _shipBlue;
+                    break;
+                case "blue":
+                default:
+                    target = _shipBlue;
+                    break;
+            }
+
+#if UNITY_EDITOR
+            if (target == null)
+            {
+                string path = $"Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_{colorName.ToLower()}.png";
+                target = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
+            }
+#endif
+            if (target != null)
+            {
+                _spriteRenderer.sprite = target;
+            }
         }
 
         private void Update()
@@ -74,15 +140,15 @@ namespace FallingDodger.Player
         }
 
         /// <summary>
-        /// WASD 및 방향키 입력 수신 (New Input System & Legacy 완벽 지원)
+        /// WASD 및 방향키 입력 감지 (New Input System & Legacy 동시 지원)
         /// </summary>
         private void ReadInput()
         {
             float h = 0f;
             float v = 0f;
 
-            // 1. New Input System 키보드 체크 (Unity 6 기본값 대응)
-            #if ENABLE_INPUT_SYSTEM
+            // 1. New Input System 키보드 체크
+#if ENABLE_INPUT_SYSTEM
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
@@ -99,9 +165,9 @@ namespace FallingDodger.Player
                 _verticalInput = v;
                 return;
             }
-            #endif
+#endif
 
-            // 2. Legacy Input Fallback (기존 Input 매니저 대응)
+            // 2. Legacy Input Fallback
             try
             {
                 _horizontalInput = Input.GetAxisRaw("Horizontal");
@@ -115,7 +181,7 @@ namespace FallingDodger.Player
         }
 
         /// <summary>
-        /// 물리 기반 부드러운 이동
+        /// 이동 속도 적용
         /// </summary>
         private void Move()
         {
@@ -125,14 +191,13 @@ namespace FallingDodger.Player
         }
 
         /// <summary>
-        /// 화면 밖으로 이탈하지 않도록 ScreenBounds 기반 좌표 보정
+        /// 화면 경계 밖으로 나가지 않도록 ScreenBounds 기반 좌표 제한
         /// </summary>
         private void ClampToScreen()
         {
             Vector2 currentPos = _rb.position;
             Vector2 clampedPos = ScreenBounds.ClampPosition(currentPos, _paddingX, _paddingY);
 
-            // 좌우 끝에 부딪혔을 때 속도 초기화
             if (Mathf.Abs(currentPos.x - clampedPos.x) > 0.01f)
             {
                 _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
@@ -142,7 +207,7 @@ namespace FallingDodger.Player
         }
 
         /// <summary>
-        /// 좌우 이동 방향에 따른 비행기 기울기 연출
+        /// 좌우 이동 방향에 따른 비행기 뱅킹 연출
         /// </summary>
         private void HandleTilt()
         {
