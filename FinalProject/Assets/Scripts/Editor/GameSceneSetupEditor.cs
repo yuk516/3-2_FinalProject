@@ -6,6 +6,7 @@ using FallingDodger.Core;
 using FallingDodger.Player;
 using FallingDodger.Patterns;
 using FallingDodger.UI;
+using FallingDodger.Utils;
 
 namespace FallingDodger.EditorTools
 {
@@ -62,6 +63,12 @@ namespace FallingDodger.EditorTools
             cam.transform.position = new Vector3(0f, 0f, -10f);
             cam.backgroundColor = new Color(0.04f, 0.04f, 0.08f, 1f);
             cam.clearFlags = CameraClearFlags.SolidColor;
+
+            // 카메라 셰이크 연출 컴포넌트 자동 부착
+            if (cam.GetComponent<CameraShake>() == null)
+            {
+                cam.gameObject.AddComponent<CameraShake>();
+            }
         }
 
         private static void SetupBackground()
@@ -246,6 +253,24 @@ namespace FallingDodger.EditorTools
                 sbm = gmObj.AddComponent<StageBackgroundManager>();
             }
             sbm.AutoAssignEditorSprites();
+        }
+
+        [MenuItem("Tools/Falling Dodger/🗑️ 게임 저장 데이터 초기화 (Reset Save Data)", false, 20)]
+        public static void ResetGameSaveData()
+        {
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.Save();
+
+            EditorUtility.DisplayDialog(
+                "초기화 완료!",
+                "게임 플레이 진행 데이터가 모두 초기화되었습니다.\n\n" +
+                "• 보유 골드: 0 G\n" +
+                "• 스탯 업그레이드 레벨: 0\n" +
+                "• 비행기 색상: 기본값(blue)\n" +
+                "• 스테이지별 별점 기록: 초기화",
+                "확인"
+            );
+            Debug.Log("[GameSceneSetupEditor] PlayerPrefs 데이터 전체 초기화 완료!");
         }
     }
 }

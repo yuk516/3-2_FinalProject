@@ -6,6 +6,7 @@ using UnityEngine.InputSystem;
 #endif
 using FallingDodger.Player;
 using FallingDodger.Patterns;
+using FallingDodger.Utils;
 
 namespace FallingDodger.Core
 {
@@ -118,6 +119,16 @@ namespace FallingDodger.Core
             {
                 GameObject umObj = new GameObject("UpgradeManager");
                 umObj.AddComponent<UpgradeManager>();
+            }
+
+            // CameraShake가 없으면 메인 카메라에 자동 부착
+            if (CameraShake.Instance == null)
+            {
+                Camera cam = Camera.main;
+                if (cam != null && cam.GetComponent<CameraShake>() == null)
+                {
+                    cam.gameObject.AddComponent<CameraShake>();
+                }
             }
         }
 
@@ -396,6 +407,29 @@ namespace FallingDodger.Core
         public int GetBestStars(int stage)
         {
             return PlayerPrefs.GetInt($"Stage_{stage}_Stars", 0);
+        }
+
+        /// <summary>
+        /// 게임 진행 데이터 전체 초기화 (골드, 업그레이드 레벨, 비행기 색상, 스테이지 별점)
+        /// </summary>
+        public void ResetAllGameData()
+        {
+            PlayerPrefs.DeleteAll();
+            PlayerPrefs.Save();
+
+            _currentGold = 0;
+            _lastEarnedStars = 0;
+            _lastAwardedGold = 0;
+            _isNewStarRecord = false;
+            OnGoldChanged?.Invoke(_currentGold);
+
+            if (UpgradeManager.Instance != null)
+            {
+                UpgradeManager.Instance.ApplyToPlayer();
+                UpgradeManager.Instance.ApplyShipVisual();
+            }
+
+            Debug.Log("[GameManager] 게임 저장 데이터가 성공적으로 초기화되었습니다!");
         }
 
         private void ResetPlayer(bool isActive)

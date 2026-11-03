@@ -506,9 +506,9 @@ namespace FallingDodger.UI
             {
                 alignment = TextAnchor.MiddleCenter,
                 fontStyle = FontStyle.Bold,
-                fontSize = 18
+                fontSize = 20
             };
-            goldHeaderStyle.normal.textColor = new Color(1f, 0.88f, 0.2f);
+            goldHeaderStyle.normal.textColor = new Color(0.1f, 0.1f, 0.1f); // 뚜렷한 진한 검은색
             GUI.Label(new Rect(rect.x, rect.y + 55, rect.width, 32), $"보유 골드: {curGold:N0} G", goldHeaderStyle);
 
             // 6개 스탯 업그레이드 슬롯 (2열 x 3행)
@@ -717,16 +717,17 @@ namespace FallingDodger.UI
             GUIStyle infoHeader = new GUIStyle(GUI.skin.label)
             {
                 fontStyle = FontStyle.Bold,
-                fontSize = 14
+                fontSize = 15
             };
-            infoHeader.normal.textColor = new Color(0.3f, 0.9f, 1f);
+            infoHeader.normal.textColor = new Color(0.08f, 0.08f, 0.08f); // 진한 검은색
             GUILayout.Label("화면 설정 (Screen Resolution)", infoHeader);
 
             GUIStyle infoBody = new GUIStyle(GUI.skin.label)
             {
+                fontStyle = FontStyle.Bold,
                 fontSize = 12
             };
-            infoBody.normal.textColor = Color.white;
+            infoBody.normal.textColor = new Color(0.18f, 0.18f, 0.18f); // 짙은 먹색 볼드
             GUILayout.Label("• 목표 해상도: 1280 x 720 (16:9 가로 고정 비율)\n• 창 모드 / 전체 화면에서도 가상 매트릭스로 비율이 유지됩니다.", infoBody);
             GUILayout.Space(16);
 
@@ -743,7 +744,16 @@ namespace FallingDodger.UI
             // 조작키 안내
             GUILayout.Label("조작 방법 (Key Controls)", infoHeader);
             GUILayout.Label("• 좌우 이동: A / D 키 또는 ← / → 방향키\n• 일시정지 / 메뉴 뒤로가기: ESC 키\n• 스테이지 클리어 조건: 30초 동안 탄막을 피해 생존", infoBody);
-            GUILayout.Space(24);
+            GUILayout.Space(16);
+
+            // [개발 편의] 저장 데이터 초기화 버튼
+            GUI.color = new Color(1f, 0.4f, 0.4f);
+            if (GUILayout.Button("저장 데이터 초기화 (Reset Save Data)", _redBtnStyle, GUILayout.Height(38)))
+            {
+                _gameManager.ResetAllGameData();
+            }
+            GUI.color = Color.white;
+            GUILayout.Space(16);
 
             if (GUILayout.Button("BACK TO TITLE", _greyBtnStyle, GUILayout.Height(46)))
             {

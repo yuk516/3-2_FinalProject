@@ -49,9 +49,9 @@
   - 해상도 안내, BGM/SFX 볼륨 조절 슬라이더, 조작키 가이드
 
 ### [ ] 5주차: DOTween 연출 및 탄막 디테일 강화 (다음 진행 단계)
-- [ ] DOTween 연출 (피격 시 카메라 셰이크, UI 바운스 연출)
-- [ ] 2단계 탄막 점진적 거대화(Scale 확대) 로직 추가
-- [ ] 3단계 탄막 출현 3초 전 경고 인디케이터(Warning Indicator) 연출
+- [x] 피격 시 화면 진동(Camera Shake) 연출 구현 (CameraShake.cs 연동 완료)
+- [x] 2단계 탄막 점진적 거대화(Scale 확대) 및 사선 회피 로직 (ObstacleBase.cs 완료)
+- [x] 3단계 하단 역류 탄막 출현 전 깜빡임 경고 인디케이터 연출 (StagePatternSpawner.cs 완료)
 
 ### [ ] 6주차: 최종 밸런스 튜닝 및 빌드 (예정)
 - [ ] 단계별 난이도 밸런싱, 예외 처리 디버깅, 최종 Standalone 빌드 생성
