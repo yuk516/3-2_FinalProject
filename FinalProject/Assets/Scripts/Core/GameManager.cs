@@ -14,6 +14,7 @@ namespace FallingDodger.Core
     {
         Title,          // 메인 타이틀 화면
         StageSelect,    // 스테이지(1~4단계) 선택 화면
+        Briefing,       // [신규] 작전 브리핑 화면 (출격 전 레벨 기믹 및 보스 정보 안내)
         Shop,           // 인크레멘탈 상점 화면
         ShipSelect,     // 비행기(캐릭터) 외형 선택 화면
         Options,        // 옵션/설정 화면
@@ -187,7 +188,8 @@ namespace FallingDodger.Core
                     ResumeGame();
                 }
                 else if (_currentState == GameState.StageSelect || _currentState == GameState.Shop ||
-                         _currentState == GameState.ShipSelect || _currentState == GameState.Options)
+                         _currentState == GameState.ShipSelect || _currentState == GameState.Options ||
+                         _currentState == GameState.Briefing)
                 {
                     GoToTitle();
                 }
@@ -245,6 +247,22 @@ namespace FallingDodger.Core
 
             ResetPlayer(isActive: false);
             OnGameStateChanged?.Invoke(_currentState);
+        }
+
+        public void OpenBriefing(int stageNumber)
+        {
+            Time.timeScale = 1f;
+            _currentStage = Mathf.Clamp(stageNumber, 1, 4);
+            _currentState = GameState.Briefing;
+            if (_spawner != null)
+            {
+                _spawner.StopSpawning();
+                _spawner.ClearAllObstacles();
+            }
+
+            ResetPlayer(isActive: false);
+            OnGameStateChanged?.Invoke(_currentState);
+            OnStageChanged?.Invoke(_currentStage);
         }
 
         public void OpenShop()

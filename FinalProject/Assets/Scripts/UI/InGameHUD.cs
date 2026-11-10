@@ -65,6 +65,12 @@ namespace FallingDodger.UI
         private float _bgmVolume = 1.0f;
         private float _sfxVolume = 1.0f;
 
+        // 인게임 하단 라디오 무전 통신 시스템 (게임 화면 방해 없는 1줄 미니 알림)
+        private string _radioSpeaker = "";
+        private string _radioMessage = "";
+        private float _radioTimer = 0f;
+        private int _lastRadioMilestone = -1; // -1: 초기화, 0: 0.3초 진입, 1: 15초 기믹, 2: 25초 보스 경보
+
         private void Start()
         {
             _gameManager = GameManager.Instance;
@@ -104,19 +110,19 @@ namespace FallingDodger.UI
         {
             if (_isInitialized) return;
 
-            // 일반 버튼 스타일 (폰트 크기 18, 볼드)
-            _redBtnStyle = Create9SliceStyle(_redBtnTex, Color.white, 18);
-            _blueBtnStyle = Create9SliceStyle(_blueBtnTex, Color.white, 18);
-            _greenBtnStyle = Create9SliceStyle(_greenBtnTex, Color.white, 18);
-            _yellowBtnStyle = Create9SliceStyle(_yellowBtnTex, new Color(0.12f, 0.12f, 0.12f), 18);
-            _greyBtnStyle = Create9SliceStyle(_greyBtnTex, new Color(0.25f, 0.25f, 0.25f), 18);
+            // 일반 버튼 스타일 (폰트 크기 20, 볼드)
+            _redBtnStyle = Create9SliceStyle(_redBtnTex, Color.white, 20);
+            _blueBtnStyle = Create9SliceStyle(_blueBtnTex, Color.white, 20);
+            _greenBtnStyle = Create9SliceStyle(_greenBtnTex, Color.white, 20);
+            _yellowBtnStyle = Create9SliceStyle(_yellowBtnTex, new Color(0.12f, 0.12f, 0.12f), 20);
+            _greyBtnStyle = Create9SliceStyle(_greyBtnTex, new Color(0.25f, 0.25f, 0.25f), 20);
 
-            // 메인 타이틀 대형 버튼 스타일 (폰트 크기 23, 볼드)
-            _redBtnStyleLarge = Create9SliceStyle(_redBtnTex, Color.white, 23);
-            _blueBtnStyleLarge = Create9SliceStyle(_blueBtnTex, Color.white, 23);
-            _greenBtnStyleLarge = Create9SliceStyle(_greenBtnTex, Color.white, 23);
-            _yellowBtnStyleLarge = Create9SliceStyle(_yellowBtnTex, new Color(0.12f, 0.12f, 0.12f), 21);
-            _greyBtnStyleLarge = Create9SliceStyle(_greyBtnTex, new Color(0.2f, 0.2f, 0.2f), 21);
+            // 메인 타이틀 및 모달 대형 버튼 스타일 (폰트 크기 26 / 24, 볼드)
+            _redBtnStyleLarge = Create9SliceStyle(_redBtnTex, Color.white, 26);
+            _blueBtnStyleLarge = Create9SliceStyle(_blueBtnTex, Color.white, 26);
+            _greenBtnStyleLarge = Create9SliceStyle(_greenBtnTex, Color.white, 26);
+            _yellowBtnStyleLarge = Create9SliceStyle(_yellowBtnTex, new Color(0.12f, 0.12f, 0.12f), 24);
+            _greyBtnStyleLarge = Create9SliceStyle(_greyBtnTex, new Color(0.2f, 0.2f, 0.2f), 24);
 
             _panelStyle = new GUIStyle();
             _panelStyle.normal.background = _panelTex;
@@ -133,17 +139,37 @@ namespace FallingDodger.UI
             _isInitialized = true;
         }
 
-        private GUIStyle Create9SliceStyle(Texture2D tex, Color textColor, int fontSize = 18)
+        private GUIStyle Create9SliceStyle(Texture2D tex, Color textColor, int fontSize = 20, Color? hoverColor = null)
         {
             GUIStyle style = new GUIStyle();
             style.normal.background = tex;
             style.active.background = tex;
+            style.hover.background = tex;
+            style.focused.background = tex;
+            style.onNormal.background = tex;
+            style.onHover.background = tex;
+            style.onActive.background = tex;
+            style.onFocused.background = tex;
+
             style.border = new RectOffset(16, 16, 14, 18);
             style.alignment = TextAnchor.MiddleCenter;
             style.fontStyle = FontStyle.Bold;
             style.fontSize = fontSize;
+
+            // [마우스 호버 시 글씨 색상 제어]
+            // 기본 흰색 텍스트 버튼은 화사한 황금빛(골드 옐로우)으로 강조되고,
+            // 회색/노란색 버튼 등 어두운 텍스트 버튼은 절대 하얗게 변하지 않고 선명한 검은색 유지
+            Color hColor = hoverColor.HasValue ? hoverColor.Value :
+                (textColor == Color.white ? new Color(1f, 0.94f, 0.35f) : Color.black);
+
             style.normal.textColor = textColor;
             style.active.textColor = textColor;
+            style.hover.textColor = hColor;
+            style.focused.textColor = hColor;
+            style.onNormal.textColor = textColor;
+            style.onActive.textColor = textColor;
+            style.onHover.textColor = hColor;
+            style.onFocused.textColor = hColor;
             return style;
         }
 
@@ -151,6 +177,41 @@ namespace FallingDodger.UI
         {
             if (_playerStats == null) _playerStats = FindAnyObjectByType<PlayerStats>();
             if (_gameManager == null) _gameManager = GameManager.Instance;
+
+            // 라디오 무전 타이머 및 스테이지 마일스톤 체크
+            if (_gameManager != null)
+            {
+                if (_gameManager.CurrentState == GameState.Playing)
+                {
+                    float t = _gameManager.SurvivalTime;
+                    int stage = _gameManager.CurrentStage;
+
+                    if (_lastRadioMilestone < 0 && t >= 0.3f)
+                    {
+                        _lastRadioMilestone = 0;
+                        TriggerRadio("HQ // 엘레나", GetStageRadioStart(stage), 3.8f);
+                    }
+                    else if (_lastRadioMilestone < 1 && t >= 15.0f)
+                    {
+                        _lastRadioMilestone = 1;
+                        TriggerRadio("경보 // 엘레나", GetStageRadioHazard(stage), 3.8f);
+                    }
+                    else if (_lastRadioMilestone < 2 && t >= 25.0f)
+                    {
+                        _lastRadioMilestone = 2;
+                        TriggerRadio("위험 경보 // 엘레나", GetStageRadioBoss(stage), 4.2f);
+                    }
+                }
+                else
+                {
+                    _lastRadioMilestone = -1;
+                }
+
+                if (_radioTimer > 0f)
+                {
+                    _radioTimer -= Time.deltaTime;
+                }
+            }
         }
 
         private void OnGUI()
@@ -179,6 +240,9 @@ namespace FallingDodger.UI
                     break;
                 case GameState.StageSelect:
                     RenderStageSelectWindow();
+                    break;
+                case GameState.Briefing:
+                    RenderBriefingWindow();
                     break;
                 case GameState.Shop:
                     RenderShopWindow();
@@ -902,7 +966,7 @@ namespace FallingDodger.UI
 
                 if (GUILayout.Button(btnText, btnStyle, GUILayout.Height(58)))
                 {
-                    _gameManager.StartStage(s);
+                    _gameManager.OpenBriefing(s);
                 }
                 GUILayout.Space(8);
             }
@@ -993,6 +1057,13 @@ namespace FallingDodger.UI
             string lifeStr = $"HP: {hp}/{maxHp}";
             if (shield > 0) lifeStr += $"  (SHD: +{shield})";
             GUI.Label(lifeRect, lifeStr, lifeStyle);
+
+            // [하단 미니 라디오 무전 바] - 게임 플레이/회피 시야를 가리지 않도록 비행기 아래 최하단(Y: 668) 1줄 반투명 노출
+            if (_radioTimer > 0f && !string.IsNullOrEmpty(_radioMessage))
+            {
+                float alpha = Mathf.Clamp01(_radioTimer / 0.5f);
+                DrawBottomRadioBar(alpha);
+            }
         }
 
         private void DrawHUDBox(Rect rect)
@@ -1064,10 +1135,11 @@ namespace FallingDodger.UI
             GUIStyle descStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = 12
+                fontSize = 11,
+                wordWrap = true
             };
             descStyle.normal.textColor = Color.gray;
-            GUILayout.Label($"생존 시간: {_gameManager.SurvivalTime:F1}초\n상점에서 스탯을 강화해 다시 도전하세요!", descStyle);
+            GUILayout.Label($"[HQ 통신 // 엘레나]\n\"신호 두절... 탈출 포드 사출! 아스트로-1, 대답하세요...!\"\n생존 시간: {_gameManager.SurvivalTime:F1}초 | 상점에서 스탯을 강화해 다시 도전하세요!", descStyle);
             GUILayout.Space(14);
 
             if (GUILayout.Button("RETRY (재시도)", _redBtnStyle, GUILayout.Height(44)))
@@ -1123,7 +1195,18 @@ namespace FallingDodger.UI
             }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            GUILayout.Space(10);
+            GUILayout.Space(6);
+
+            // 오퍼레이터 승리 무전
+            GUIStyle victoryRadio = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 11,
+                fontStyle = FontStyle.Bold
+            };
+            victoryRadio.normal.textColor = new Color(0.25f, 0.9f, 0.45f);
+            GUILayout.Label("[HQ 통신 // 엘레나] \"보스 격침 확인! 대단한 비행이었습니다, 아스트로-1!\"", victoryRadio);
+            GUILayout.Space(6);
 
             // 보상 골드 안내
             GUIStyle goldRewardStyle = new GUIStyle(GUI.skin.label)
@@ -1180,6 +1263,290 @@ namespace FallingDodger.UI
             else
             {
                 GUILayout.Label(filled ? "★" : "☆", GUILayout.Width(30));
+            }
+        }
+        #endregion
+
+        #region 8. [신규] 작전 브리핑 모달 (Mission Briefing Window)
+        private void RenderBriefingWindow()
+        {
+            float w = 1000f;
+            float h = 600f;
+            float x = (DESIGN_WIDTH - w) / 2;
+            float y = (DESIGN_HEIGHT - h) / 2;
+            Rect rect = new Rect(x, y, w, h);
+
+            int stage = _gameManager != null ? _gameManager.CurrentStage : 1;
+            string stageTitle = $"MISSION BRIEFING - STAGE {stage}";
+            DrawKenneyWindow(rect, stageTitle, new Color(0.85f, 0.55f, 0.15f));
+
+            GUILayout.BeginArea(new Rect(x + 40, y + 55, w - 80, h - 75));
+
+            // 상단 작전명 및 구역 (요청 반영: 100% 깔끔한 영문 22pt 볼드, 1줄 고정)
+            GUIStyle opTitleStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontStyle = FontStyle.Bold,
+                fontSize = 22,
+                wordWrap = false
+            };
+            opTitleStyle.normal.textColor = new Color(0.08f, 0.08f, 0.08f);
+            string opName = GetOperationName(stage);
+            string opSector = GetOperationSector(stage);
+            GUILayout.Label($"{opName}   //   {opSector}", opTitleStyle);
+            GUILayout.Space(12);
+
+            // 좌우 2분할 레이아웃
+            GUILayout.BeginHorizontal();
+
+            // [좌측]: 전술 지휘관 브리핑 (W = 530, 본문 글자 크기 17pt)
+            GUILayout.BeginVertical(GUILayout.Width(530));
+            GUIStyle subHeader = new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                fontSize = 18
+            };
+            subHeader.normal.textColor = new Color(0.08f, 0.28f, 0.65f);
+            GUILayout.Label("■ 전술 오퍼레이터 브리핑 (HQ 통신)", subHeader);
+            GUILayout.Space(6);
+
+            GUIStyle briefBody = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 17,
+                wordWrap = true,
+                richText = true
+            };
+            briefBody.normal.textColor = new Color(0.12f, 0.12f, 0.12f);
+            GUILayout.Label(GetOperationBriefingText(stage), briefBody);
+            GUILayout.EndVertical();
+
+            GUILayout.Space(25);
+
+            // [우측]: 위험 구조물 & 보스 정보 박스 (W = 370, 기믹/보스 17pt, 설명 15pt)
+            GUILayout.BeginVertical(GUILayout.Width(370));
+            GUILayout.Label("■ 구역 전술 정보 (Tactical Intel)", subHeader);
+            GUILayout.Space(6);
+
+            GUIStyle intelTitle = new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                fontSize = 17
+            };
+            intelTitle.normal.textColor = new Color(0.85f, 0.18f, 0.1f);
+
+            GUIStyle intelBody = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 15,
+                wordWrap = true,
+                richText = true
+            };
+            intelBody.normal.textColor = new Color(0.14f, 0.14f, 0.14f);
+
+            GUILayout.Label($"[레벨 기믹] {GetHazardName(stage)}", intelTitle);
+            GUILayout.Label(GetHazardDesc(stage), intelBody);
+            GUILayout.Space(14);
+
+            GUILayout.Label($"[조우 보스] {GetBossName(stage)}", intelTitle);
+            GUILayout.Label(GetBossDesc(stage), intelBody);
+            GUILayout.EndVertical();
+
+            GUILayout.EndHorizontal();
+
+            GUILayout.FlexibleSpace();
+
+            // 하단 액션 버튼 (출격하기 / 뒤로가기)
+            GUILayout.BeginHorizontal();
+
+            GUI.color = new Color(0.4f, 0.9f, 0.45f);
+            if (GUILayout.Button("작전 개시 - 출격 (SORTIE)", _greenBtnStyleLarge, GUILayout.Height(56)))
+            {
+                _gameManager.StartStage(stage);
+            }
+            GUI.color = Color.white;
+
+            GUILayout.Space(20);
+
+            if (GUILayout.Button("작전 취소 (BACK)", _greyBtnStyleLarge, GUILayout.Width(250), GUILayout.Height(56)))
+            {
+                _gameManager.OpenStageSelect();
+            }
+
+            GUILayout.EndHorizontal();
+
+            GUILayout.EndArea();
+        }
+
+        private string GetOperationName(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "OPERATION: STONEBREAK";
+                case 2: return "OPERATION: IRON GRAVE";
+                case 3: return "OPERATION: CRIMSON SURGE";
+                case 4: return "OPERATION: OMEGA END";
+                default: return "OPERATION: UNKNOWN";
+            }
+        }
+
+        private string GetOperationSector(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "SECTOR 1: DEEP ASTEROID BELT";
+                case 2: return "SECTOR 2: STARSHIP GRAVEYARD";
+                case 3: return "SECTOR 3: CRIMSON INVERSION NEBULA";
+                case 4: return "SECTOR 4: THE CHAOS CORE";
+                default: return "UNKNOWN SECTOR";
+            }
+        }
+
+        private string GetOperationBriefingText(int stage)
+        {
+            switch (stage)
+            {
+                case 1:
+                    return "아스트로-1, 첫 번째 탈출 구역은 암석형 소행성대입니다.\n\n" +
+                           "적의 선봉 정찰 드론들이 수직 궤도 폭격을 가하고 있으며, 구역 중반부터 난반사 암석 파편이 낙하합니다.\n\n" +
+                           "25초 후 소행성 파쇄 모함 '에이펙스 스카우트'가 진입하니, 정면 드릴 빔포 사선을 피하며 30초 생존을 달성하세요!";
+                case 2:
+                    return "침몰한 거대 전함 잔해들의 묘지에 진입했습니다.\n\n" +
+                           "적들이 사선 교차 사격을 개시했으며, 에너지를 흡수해 점점 거대해지는 플라즈마 탄환을 발사합니다.\n\n" +
+                           "후반부에 나타나는 성단 순양함 '노바 디스트로이어'의 사선 레이저 폭풍을 뚫어내십시오!";
+                case 3:
+                    return "심홍 성운의 고밀도 에너지 지대입니다. 바닥 지뢰를 조심하십시오!\n\n" +
+                           "바닥이 붉게 점멸하면 정확히 3초 뒤 플라즈마가 위로 치솟으며, 중력 왜곡으로 기체가 미세하게 끌려갑니다.\n\n" +
+                           "25초 후 심홍의 요새 '크림슨 리바이어던'이 바닥 전체에 역류 파동을 일으키니 조준선을 흔들며 생존하십시오!";
+                case 4:
+                    return "최종 결전 구역 진입. 시공간 계측기가 한계치를 초과했습니다!\n\n" +
+                           "주기적으로 전자기 레이저 격벽이 켜졌다 꺼지며 회피 구역을 가로막고, 상하 양방향에서 카오스 탄막이 쏟아집니다.\n\n" +
+                           "25초 후 차원의 군주 '카오스 엠페러'가 360도 나선 탄막을 전개합니다. 모든 성능을 쏟아부으세요!";
+                default:
+                    return "작전 지침을 확인하고 탄막을 회피하여 생존하십시오.";
+            }
+        }
+
+        private string GetHazardName(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "난반사 소행성 파편류";
+                case 2: return "중앙 회전 전함 잔해 & 거대화";
+                case 3: return "바닥 역류 지뢰 & 중력 왜곡";
+                case 4: return "전자기 레이저 격벽 & 상하 반전";
+                default: return "미확인 장애물";
+            }
+        }
+
+        private string GetHazardDesc(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "• 중반부터 불규칙 각도의 암석 파편 낙하\n• 좌우 무빙 라인을 넓게 확보하여 회피";
+                case 2: return "• 탄환이 낙하하며 점진적으로 크기 팽창\n• 좁은 틈에 갇히지 않도록 미리 선회 이동";
+                case 3: return "• 바닥 점멸 3초 후 고열 플라즈마 역류 분사\n• 미세 중력 끌림에 대비해 부스터 지속 조작";
+                case 4: return "• 전자기 격벽이 주기적으로 온/오프 전환\n• 레이저가 꺼진 안전 통로를 신속히 선점";
+                default: return "• 적의 공격 패턴에 맞춰 침착하게 회피하십시오.";
+            }
+        }
+
+        private string GetBossName(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "소행성 파쇄 모함 [에이펙스 스카우트]";
+                case 2: return "성단 순양함 [노바 디스트로이어]";
+                case 3: return "심홍의 요새 [크림슨 리바이어던]";
+                case 4: return "차원의 군주 [카오스 엠페러]";
+                default: return "미확인 주력함";
+            }
+        }
+
+        private string GetBossDesc(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "• 주 패턴: 전방 굴착 드릴 빔포 & 운석 산탄\n• 공략 팁: 정면 사선 이탈 후 양 날개 바깥 회피";
+                case 2: return "• 주 패턴: 양현 사선 레이저 & 거대 플라즈마구\n• 공략 팁: 사선 교차점을 피해 중앙 안전선 확보";
+                case 3: return "• 주 패턴: 전방위 바닥 역류 파동 & 3단 조준 저격\n• 공략 팁: 폭발 순간 고도 상승 및 지그재그 기동";
+                case 4: return "• 주 패턴: 360도 전방위 나선 탄막 & 시공간 폭격\n• 공략 팁: 나선 회전 틈새를 파고드는 극한의 무빙";
+                default: return "• 적의 핵심 공격 패턴을 분석하여 생존하십시오.";
+            }
+        }
+        #endregion
+
+        #region 9. [신규] 인게임 하단 라디오 무전 바 (방해 없는 1줄 연출)
+        public void TriggerRadio(string speaker, string message, float duration = 3.8f)
+        {
+            _radioSpeaker = speaker;
+            _radioMessage = message;
+            _radioTimer = duration;
+        }
+
+        private void DrawBottomRadioBar(float alpha)
+        {
+            Rect barRect = new Rect(140, 668, 1000, 36);
+
+            // 반투명 다크 배경 (배경 탄막 시야 유지)
+            GUI.color = new Color(0.06f, 0.1f, 0.16f, 0.85f * alpha);
+            if (_panelTex != null) GUI.DrawTexture(barRect, _panelTex);
+
+            // 사이안 테두리
+            DrawBorder(barRect, new Color(0.2f, 0.75f, 0.95f, 0.85f * alpha), 2);
+            GUI.color = Color.white;
+
+            // 스피커 라벨
+            GUIStyle speakerStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontStyle = FontStyle.Bold,
+                fontSize = 12
+            };
+            speakerStyle.normal.textColor = new Color(0.3f, 0.95f, 1f, alpha);
+            GUI.Label(new Rect(barRect.x + 16, barRect.y, 160, 36), $"[{_radioSpeaker}]", speakerStyle);
+
+            // 메시지 라벨
+            GUIStyle msgStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontSize = 12
+            };
+            msgStyle.normal.textColor = new Color(0.95f, 0.95f, 0.95f, alpha);
+            GUI.Label(new Rect(barRect.x + 180, barRect.y, barRect.width - 195, 36), _radioMessage, msgStyle);
+        }
+
+        private string GetStageRadioStart(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "아스트로-1, 전장 진입 확인. 침착하게 탄막 틈을 파고드세요.";
+                case 2: return "잔해 지대 진입. 사선 교차 사격에 주의하여 중앙을 벗어나세요.";
+                case 3: return "심홍 성운 돌파 시작. 바닥 붉은 경고가 뜨면 즉시 고도를 높이세요!";
+                case 4: return "최종 구역 돌입. 위아래 양방향 탄막 협공에 주의하세요!";
+                default: return "전장 진입 확인. 침착하게 회피하십시오.";
+            }
+        }
+
+        private string GetStageRadioHazard(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "주의! 소행성 암석 파편 난반사 시작! 무빙 라인을 넓히세요!";
+                case 2: return "경고! 플라즈마 거대화 탄환 감지! 팽창 궤적에서 즉시 이탈하세요!";
+                case 3: return "주의! 중력 왜곡 발생! 기체가 끌려가지 않도록 부스터를 유지하세요!";
+                case 4: return "경고! 전자기 레이저 격벽 활성화! 레이저가 꺼진 틈으로만 이동하세요!";
+                default: return "구역 고유 장애물 가동! 궤도를 우회하십시오!";
+            }
+        }
+
+        private string GetStageRadioBoss(int stage)
+        {
+            switch (stage)
+            {
+                case 1: return "WARNING! 파쇄 모함 접근! 정면 드릴 빔포 사선을 피하세요!";
+                case 2: return "WARNING! 성단 순양함 교전 개시! 양현 사선 레이저 틈을 노리세요!";
+                case 3: return "WARNING! 심홍의 요새 출현! 바닥 역류 파동과 3단 저격을 피하세요!";
+                case 4: return "CRITICAL WARNING! 카오스 엠페러 강림! 360도 나선 탄막을 돌파하세요!";
+                default: return "적 주력 기함 접근! 회피 기동에 집중하세요!";
             }
         }
         #endregion
