@@ -65,47 +65,55 @@ namespace FallingDodger.Core
                 case UpgradeType.MoveSpeed: return 8;      // 최대 +6.4 m/s
                 case UpgradeType.Invincibility: return 6;  // 최대 +1.8초
                 case UpgradeType.MaxShield: return 5;      // 최대 5장
-                case UpgradeType.DodgeChance: return 8;    // 최대 40%
+                case UpgradeType.DodgeChance: return 8;    // 최대 50%
                 case UpgradeType.GoldMultiplier: return 8; // 최대 2.6배
                 default: return 5;
             }
         }
 
+        private int Round10(float val)
+        {
+            return Mathf.RoundToInt(val / 10f) * 10;
+        }
+
         public int GetCost(UpgradeType type)
         {
             int lv = GetLevel(type);
-            int baseCost = 100;
-            float multiplier = 1.4f;
 
             switch (type)
             {
                 case UpgradeType.MaxHealth:
-                    baseCost = 250;
-                    multiplier = 1.5f;
-                    break;
-                case UpgradeType.MoveSpeed:
-                    baseCost = 120;
-                    multiplier = 1.35f;
-                    break;
-                case UpgradeType.Invincibility:
-                    baseCost = 180;
-                    multiplier = 1.45f;
-                    break;
-                case UpgradeType.MaxShield:
-                    baseCost = 300;
-                    multiplier = 1.6f;
-                    break;
-                case UpgradeType.DodgeChance:
-                    baseCost = 220;
-                    multiplier = 1.5f;
-                    break;
-                case UpgradeType.GoldMultiplier:
-                    baseCost = 150;
-                    multiplier = 1.4f;
-                    break;
-            }
+                    // 기본 250G, 배율 1.5배 (일의 자리 0 단위 절삭)
+                    return Round10(250f * Mathf.Pow(1.5f, lv));
 
-            return Mathf.RoundToInt(baseCost * Mathf.Pow(multiplier, lv));
+                case UpgradeType.MoveSpeed:
+                    // 기본 120G, 배율 1.35배
+                    return Round10(120f * Mathf.Pow(1.35f, lv));
+
+                case UpgradeType.Invincibility:
+                    // 기본 180G, 배율 1.45배
+                    return Round10(180f * Mathf.Pow(1.45f, lv));
+
+                case UpgradeType.MaxShield:
+                    // 기본 300G, 배율 1.6배
+                    return Round10(300f * Mathf.Pow(1.6f, lv));
+
+                case UpgradeType.DodgeChance:
+                    // 1~5레벨은 기본 1.5배, 6~8레벨은 위험 엔드 할증 추가 (+600G, +1500G, +3000G)
+                    float baseCost = 250f * Mathf.Pow(1.5f, lv);
+                    float surcharge = 0f;
+                    if (lv == 5) surcharge = 600f;
+                    else if (lv == 6) surcharge = 1500f;
+                    else if (lv == 7) surcharge = 3000f;
+                    return Round10(baseCost + surcharge);
+
+                case UpgradeType.GoldMultiplier:
+                    // [피드백 반영] 우선 투자 유도를 위해 기본 80G, 배율 1.28배로 매우 저렴하게 책정
+                    return Round10(80f * Mathf.Pow(1.28f, lv));
+
+                default:
+                    return 100;
+            }
         }
 
         public string GetUpgradeName(UpgradeType type)
@@ -122,7 +130,10 @@ namespace FallingDodger.Core
             }
         }
 
-        public string GetStatDisplayString(UpgradeType type)
+        /// <summary>
+        /// 상점에서 구매한 순수 기본 스탯 수치 문자열 (캐릭터 패시브 제외)
+        /// </summary>
+        public string GetBaseStatDisplayString(UpgradeType type)
         {
             int lv = GetLevel(type);
             switch (type)
@@ -136,12 +147,37 @@ namespace FallingDodger.Core
                 case UpgradeType.MaxShield:
                     return $"{_baseShield + lv} pt";
                 case UpgradeType.DodgeChance:
-                    return $"{Mathf.RoundToInt((_baseDodgeChance + lv * 0.05f) * 100)} %";
+                    return $"{GetDodgeChanceByLevel(lv)} %";
                 case UpgradeType.GoldMultiplier:
                     return $"x{(_baseGoldMultiplier + lv * 0.2f):F1}";
                 default:
                     return "";
             }
+        }
+
+        /// <summary>
+        /// 회피율 레벨별 수치: 1~5레벨(+5%), 6~7레벨(+8%), 8레벨(+9% 최종 50%)
+        /// </summary>
+        public int GetDodgeChanceByLevel(int lv)
+        {
+            switch (lv)
+            {
+                case 0: return 0;
+                case 1: return 5;
+                case 2: return 10;
+                case 3: return 15;
+                case 4: return 20;
+                case 5: return 25;
+                case 6: return 33; // +8% 급상승
+                case 7: return 41; // +8% 급상승
+                case 8: return 50; // +9% 최종 50% 완성
+                default: return 50;
+            }
+        }
+
+        public string GetStatDisplayString(UpgradeType type)
+        {
+            return GetBaseStatDisplayString(type);
         }
 
         public bool TryUpgrade(UpgradeType type, GameManager gm)
@@ -167,19 +203,51 @@ namespace FallingDodger.Core
             return true;
         }
 
+        #region 캐릭터 고유 패시브 보너스 수치
+        public int GetShipPassiveBonusHealth(string shipColor)
+        {
+            // 초록 비행기: 최대 체력 +1 칸
+            return shipColor.ToLower() == "green" ? 1 : 0;
+        }
+
+        public float GetShipPassiveBonusSpeed(string shipColor)
+        {
+            // 주황 비행기: 이동 속도 +1.0 m/s
+            return shipColor.ToLower() == "orange" ? 1.0f : 0f;
+        }
+
+        public float GetShipPassiveBonusDodge(string shipColor)
+        {
+            // 빨강 비행기: 기본 피격 회피율 +15% (0.15)
+            return shipColor.ToLower() == "red" ? 0.15f : 0f;
+        }
+
+        public float GetShipPassiveBonusGold(string shipColor)
+        {
+            // 파랑 비행기: 기본형 (밸런스 기준기)
+            return 0f;
+        }
+        #endregion
+
         public void ApplyToPlayer()
         {
             PlayerStats stats = FindAnyObjectByType<PlayerStats>();
             if (stats == null) return;
 
-            int hp = _baseHealth + GetLevel(UpgradeType.MaxHealth);
-            float spd = _baseSpeed + GetLevel(UpgradeType.MoveSpeed) * 0.8f;
+            string color = CurrentShipColor;
+
+            // 기본 상점 스탯 + 캐릭터 패시브 보너스 합산
+            int hp = _baseHealth + GetLevel(UpgradeType.MaxHealth) + GetShipPassiveBonusHealth(color);
+            float spd = _baseSpeed + GetLevel(UpgradeType.MoveSpeed) * 0.8f + GetShipPassiveBonusSpeed(color);
             float inv = _baseInvincibility + GetLevel(UpgradeType.Invincibility) * 0.3f;
             int shd = _baseShield + GetLevel(UpgradeType.MaxShield);
-            float ddg = Mathf.Clamp(_baseDodgeChance + GetLevel(UpgradeType.DodgeChance) * 0.05f, 0f, 0.6f);
-            float gld = _baseGoldMultiplier + GetLevel(UpgradeType.GoldMultiplier) * 0.2f;
 
-            stats.ApplyUpgradeStats(hp, spd, inv, shd, ddg, gld);
+            float shopDodge = GetDodgeChanceByLevel(GetLevel(UpgradeType.DodgeChance)) / 100f;
+            float totalDodge = Mathf.Clamp(shopDodge + GetShipPassiveBonusDodge(color), 0f, 0.7f);
+
+            float gld = _baseGoldMultiplier + GetLevel(UpgradeType.GoldMultiplier) * 0.2f + GetShipPassiveBonusGold(color);
+
+            stats.ApplyUpgradeStats(hp, spd, inv, shd, totalDodge, gld);
         }
         #endregion
 

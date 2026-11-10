@@ -412,8 +412,55 @@ namespace FallingDodger.UI
 
         private void DrawStatRow(float x, float y, float w, string label, UpgradeType type, Color color)
         {
-            string valStr = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetStatDisplayString(type) : "-";
             int lv = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetLevel(type) : 0;
+            string shipColor = UpgradeManager.Instance != null ? UpgradeManager.Instance.CurrentShipColor : "blue";
+
+            string baseValStr = UpgradeManager.Instance != null ? UpgradeManager.Instance.GetBaseStatDisplayString(type) : "-";
+            string bonusValStr = "";
+            Color bonusColor = Color.white;
+
+            // 캐릭터 고유 패시브 보너스 분리 추출
+            if (UpgradeManager.Instance != null)
+            {
+                switch (type)
+                {
+                    case UpgradeType.MaxHealth:
+                        int bonusHp = UpgradeManager.Instance.GetShipPassiveBonusHealth(shipColor);
+                        if (bonusHp > 0)
+                        {
+                            bonusValStr = $" +{bonusHp}";
+                            bonusColor = new Color(0.4f, 1f, 0.4f); // 초록색 보너스
+                        }
+                        break;
+
+                    case UpgradeType.MoveSpeed:
+                        float bonusSpd = UpgradeManager.Instance.GetShipPassiveBonusSpeed(shipColor);
+                        if (bonusSpd > 0f)
+                        {
+                            bonusValStr = $" +{bonusSpd:F1}";
+                            bonusColor = new Color(0.3f, 0.85f, 1f); // 하늘색 보너스
+                        }
+                        break;
+
+                    case UpgradeType.DodgeChance:
+                        float bonusDodge = UpgradeManager.Instance.GetShipPassiveBonusDodge(shipColor);
+                        if (bonusDodge > 0f)
+                        {
+                            bonusValStr = $" +{Mathf.RoundToInt(bonusDodge * 100)}%";
+                            bonusColor = new Color(1f, 0.4f, 0.4f); // 붉은색 보너스
+                        }
+                        break;
+
+                    case UpgradeType.GoldMultiplier:
+                        float bonusGold = UpgradeManager.Instance.GetShipPassiveBonusGold(shipColor);
+                        if (bonusGold > 0f)
+                        {
+                            bonusValStr = $" +{bonusGold:F1}";
+                            bonusColor = new Color(1f, 0.9f, 0.2f); // 황금색 보너스
+                        }
+                        break;
+                }
+            }
 
             GUIStyle nameStyle = new GUIStyle(GUI.skin.label)
             {
@@ -421,16 +468,50 @@ namespace FallingDodger.UI
                 fontSize = 12
             };
             nameStyle.normal.textColor = Color.white;
-            GUI.Label(new Rect(x, y, w * 0.55f, 22), label, nameStyle);
+            GUI.Label(new Rect(x, y, w * 0.45f, 22), label, nameStyle);
 
-            GUIStyle valStyle = new GUIStyle(GUI.skin.label)
+            // 우측 수치 영역: 기본 상점 스탯(흰색) + 패시브 보너스(고유 색상)
+            float valAreaX = x + w * 0.45f;
+            float valAreaW = w * 0.55f;
+
+            if (string.IsNullOrEmpty(bonusValStr))
             {
-                alignment = TextAnchor.MiddleRight,
-                fontStyle = FontStyle.Bold,
-                fontSize = 12
-            };
-            valStyle.normal.textColor = color;
-            GUI.Label(new Rect(x + w * 0.55f, y, w * 0.45f, 22), valStr, valStyle);
+                GUIStyle valStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleRight,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 12
+                };
+                valStyle.normal.textColor = Color.white;
+                GUI.Label(new Rect(valAreaX, y, valAreaW, 22), baseValStr, valStyle);
+            }
+            else
+            {
+                // 보너스가 있는 경우 우측 정렬 수치 분리 출력
+                GUIStyle bonusStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleRight,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 12
+                };
+                bonusStyle.normal.textColor = bonusColor;
+
+                GUIContent bonusContent = new GUIContent(bonusValStr);
+                float bonusW = bonusStyle.CalcSize(bonusContent).x + 4f;
+
+                // 보너스 수치 표기 (우측 끝)
+                GUI.Label(new Rect(valAreaX + valAreaW - bonusW, y, bonusW, 22), bonusContent, bonusStyle);
+
+                // 기본 수치 표기 (보너스 바로 왼쪽)
+                GUIStyle baseStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleRight,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 12
+                };
+                baseStyle.normal.textColor = Color.white;
+                GUI.Label(new Rect(valAreaX, y, valAreaW - bonusW, 22), baseValStr, baseStyle);
+            }
 
             // 레벨 표시 바
             GUIStyle lvStyle = new GUIStyle(GUI.skin.label)
@@ -675,14 +756,32 @@ namespace FallingDodger.UI
                 GUI.DrawTexture(imgRect, tex, ScaleMode.ScaleToFit);
             }
 
-            // 설명 라벨
+            // 기체별 설명 및 전용 패시브 라벨
+            string shipDesc = "기본 밸런스형 순항기\n기본 성능";
+            switch (colorKey.ToLower())
+            {
+                case "blue":
+                    shipDesc = "표준 밸런스형 순항기\n기본 표준 사양 (패시브 없음)";
+                    break;
+                case "green":
+                    shipDesc = "중장갑 방어형 기체\n<color=#66FF66><b>[패시브]</b> 최대 체력 +1</color>";
+                    break;
+                case "orange":
+                    shipDesc = "고속 기동 인터셉터\n<color=#55D5FF><b>[패시브]</b> 이동속도 +1.0 m/s</color>";
+                    break;
+                case "red":
+                    shipDesc = "위상 변위 특수 기체\n<color=#FF6666><b>[패시브]</b> 기본 회피율 +15%</color>";
+                    break;
+            }
+
             GUIStyle descStyle = new GUIStyle(GUI.skin.label)
             {
                 alignment = TextAnchor.MiddleCenter,
-                fontSize = 11
+                fontSize = 11,
+                richText = true
             };
-            descStyle.normal.textColor = new Color(0.75f, 0.8f, 0.9f);
-            GUI.Label(new Rect(cardRect.x + 10, cardRect.y + 220, cardRect.width - 20, 40), $"특수 코팅: {colorKey.ToUpper()}\n우주선 외형 즉시 변경", descStyle);
+            descStyle.normal.textColor = new Color(0.85f, 0.9f, 0.95f);
+            GUI.Label(new Rect(cardRect.x + 10, cardRect.y + 215, cardRect.width - 20, 50), shipDesc, descStyle);
 
             // 선택 버튼
             Rect btnRect = new Rect(cardRect.x + 20, cardRect.y + 300, cardRect.width - 40, 50);
