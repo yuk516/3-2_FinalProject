@@ -44,6 +44,18 @@ namespace FallingDodger.Player
         private float _verticalInput;
         private Vector2 _targetVelocity;
 
+        [Header("기준 Y 위치 및 입력 잠금 제어")]
+        [SerializeField] private float _baselineY = -3.5f;
+        private bool _isInputLocked = false;
+
+        public bool IsInputLocked
+        {
+            get => _isInputLocked;
+            set => _isInputLocked = value;
+        }
+
+        public float BaselineY => _baselineY;
+
         private void Awake()
         {
             _stats = GetComponent<PlayerStats>();
@@ -54,6 +66,10 @@ namespace FallingDodger.Player
             _rb.gravityScale = 0f;
             _rb.constraints = RigidbodyConstraints2D.FreezeRotation;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+
+            // 기준 바닥 Y좌표 캐싱 (-2.0보다 높은 비정상 위치일 경우 -3.5로 기본 보정)
+            _baselineY = transform.position.y;
+            if (_baselineY > -2.0f) _baselineY = -3.5f;
 
             LoadShipSprites();
         }
@@ -116,7 +132,7 @@ namespace FallingDodger.Player
 
         private void Update()
         {
-            if (_stats.IsDead)
+            if (_stats.IsDead || _isInputLocked)
             {
                 _horizontalInput = 0f;
                 _verticalInput = 0f;
@@ -198,12 +214,31 @@ namespace FallingDodger.Player
             Vector2 currentPos = _rb.position;
             Vector2 clampedPos = ScreenBounds.ClampPosition(currentPos, _paddingX, _paddingY);
 
+            if (!_allowVerticalMovement)
+            {
+                // 상하 이동이 비활성화된 경우, 플레이어는 기본 기준선 Y좌표(-3.5f)를 안정적으로 유지
+                // 카메라가 보스 인트로 연출 등으로 상단으로 이동하더라도 위로 끌려 올라가지 않음
+                clampedPos.y = Mathf.MoveTowards(currentPos.y, _baselineY, 15.0f * Time.fixedDeltaTime);
+            }
+
             if (Mathf.Abs(currentPos.x - clampedPos.x) > 0.01f)
             {
                 _rb.linearVelocity = new Vector2(0f, _rb.linearVelocity.y);
             }
 
             _rb.position = clampedPos;
+        }
+
+        /// <summary>
+        /// 위치를 기본 바닥 Y좌표로 즉시 복원
+        /// </summary>
+        public void SnapToBaseline()
+        {
+            if (_rb != null)
+            {
+                _rb.position = new Vector2(_rb.position.x, _baselineY);
+                _rb.linearVelocity = Vector2.zero;
+            }
         }
 
         /// <summary>

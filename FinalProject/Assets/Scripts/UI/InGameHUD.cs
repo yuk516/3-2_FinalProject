@@ -157,10 +157,8 @@ namespace FallingDodger.UI
             style.fontSize = fontSize;
 
             // [마우스 호버 시 글씨 색상 제어]
-            // 기본 흰색 텍스트 버튼은 화사한 황금빛(골드 옐로우)으로 강조되고,
-            // 회색/노란색 버튼 등 어두운 텍스트 버튼은 절대 하얗게 변하지 않고 선명한 검은색 유지
-            Color hColor = hoverColor.HasValue ? hoverColor.Value :
-                (textColor == Color.white ? new Color(1f, 0.94f, 0.35f) : Color.black);
+            // 마우스 호버 시 원본 텍스트 색상을 그대로 유지하여 흰색으로 변하는 현상을 원천 방지
+            Color hColor = hoverColor.HasValue ? hoverColor.Value : textColor;
 
             style.normal.textColor = textColor;
             style.active.textColor = textColor;
@@ -170,6 +168,33 @@ namespace FallingDodger.UI
             style.onActive.textColor = textColor;
             style.onHover.textColor = hColor;
             style.onFocused.textColor = hColor;
+            return style;
+        }
+
+        private void SetTextColor(GUIStyle style, Color color)
+        {
+            if (style == null) return;
+            style.normal.textColor = color;
+            style.hover.textColor = color;
+            style.active.textColor = color;
+            style.focused.textColor = color;
+            style.onNormal.textColor = color;
+            style.onHover.textColor = color;
+            style.onActive.textColor = color;
+            style.onFocused.textColor = color;
+        }
+
+        private GUIStyle CreateLabelStyle(int fontSize = 16, FontStyle fontStyle = FontStyle.Normal, TextAnchor alignment = TextAnchor.MiddleLeft, Color? textColor = null, bool wordWrap = false)
+        {
+            GUIStyle style = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = fontSize,
+                fontStyle = fontStyle,
+                alignment = alignment,
+                wordWrap = wordWrap
+            };
+            Color col = textColor.HasValue ? textColor.Value : GUI.skin.label.normal.textColor;
+            SetTextColor(style, col);
             return style;
         }
 
@@ -223,6 +248,10 @@ namespace FallingDodger.UI
             {
                 GUI.skin.font = _kenneyFont;
             }
+
+            // [호버 색상 전역 방어] Unity IMGUI 기본 라벨/박스의 hover.textColor가 흰색으로 덮어씌워지는 현상 방지
+            SetTextColor(GUI.skin.label, GUI.skin.label.normal.textColor);
+            SetTextColor(GUI.skin.box, GUI.skin.box.normal.textColor);
 
             // [핵심] 1280 x 720 고정 해상도 가상 매트릭스 적용
             Matrix4x4 oldMatrix = GUI.matrix;
@@ -304,7 +333,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 15
             };
-            titleStyle.normal.textColor = Color.white;
+            SetTextColor(titleStyle, Color.white);
             GUI.Label(headerRect, headerTitle, titleStyle);
         }
         #endregion
@@ -385,7 +414,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 12
             };
-            guideStyle.normal.textColor = new Color(0.8f, 0.85f, 0.9f);
+            SetTextColor(guideStyle, new Color(0.8f, 0.85f, 0.9f));
             GUI.Label(new Rect(btnX, 595, btnW, 30), "조작키: A / D (좌우 회피)  |  ESC (일시정지 / 뒤로가기)", guideStyle);
         }
 
@@ -416,7 +445,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 14
             };
-            headerStyle.normal.textColor = Color.white;
+            SetTextColor(headerStyle, Color.white);
             GUI.Label(header, "PILOT STATUS", headerStyle);
 
             // 현재 비행기 외형 렌더링
@@ -435,7 +464,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 13
             };
-            shipNameStyle.normal.textColor = new Color(0.9f, 0.95f, 1f);
+            SetTextColor(shipNameStyle, new Color(0.9f, 0.95f, 1f));
             string shipDisplayName = GetShipDisplayName(shipColor);
             GUI.Label(new Rect(rect.x + 10, rect.y + 135, rect.width - 20, 24), shipDisplayName, shipNameStyle);
 
@@ -447,7 +476,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 17
             };
-            goldStyle.normal.textColor = new Color(1f, 0.88f, 0.2f);
+            SetTextColor(goldStyle, new Color(1f, 0.88f, 0.2f));
             GUI.Label(new Rect(rect.x + 10, rect.y + 165, rect.width - 20, 30), $"★ {gold:N0} GOLD", goldStyle);
 
             // 구분선
@@ -470,7 +499,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 11
             };
-            tipStyle.normal.textColor = new Color(0.7f, 0.85f, 1f, 0.8f);
+            SetTextColor(tipStyle, new Color(0.7f, 0.85f, 1f, 0.8f));
             GUI.Label(new Rect(rect.x + 10, rect.y + 590, rect.width - 20, 30), "[SHOP]에서 골드로 스탯을 강화하세요!", tipStyle);
         }
 
@@ -531,7 +560,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleLeft,
                 fontSize = 12
             };
-            nameStyle.normal.textColor = Color.white;
+            SetTextColor(nameStyle, Color.white);
             GUI.Label(new Rect(x, y, w * 0.45f, 22), label, nameStyle);
 
             // 우측 수치 영역: 기본 상점 스탯(흰색) + 패시브 보너스(고유 색상)
@@ -546,7 +575,7 @@ namespace FallingDodger.UI
                     fontStyle = FontStyle.Bold,
                     fontSize = 12
                 };
-                valStyle.normal.textColor = Color.white;
+                SetTextColor(valStyle, Color.white);
                 GUI.Label(new Rect(valAreaX, y, valAreaW, 22), baseValStr, valStyle);
             }
             else
@@ -558,7 +587,7 @@ namespace FallingDodger.UI
                     fontStyle = FontStyle.Bold,
                     fontSize = 12
                 };
-                bonusStyle.normal.textColor = bonusColor;
+                SetTextColor(bonusStyle, bonusColor);
 
                 GUIContent bonusContent = new GUIContent(bonusValStr);
                 float bonusW = bonusStyle.CalcSize(bonusContent).x + 4f;
@@ -573,7 +602,7 @@ namespace FallingDodger.UI
                     fontStyle = FontStyle.Bold,
                     fontSize = 12
                 };
-                baseStyle.normal.textColor = Color.white;
+                SetTextColor(baseStyle, Color.white);
                 GUI.Label(new Rect(valAreaX, y, valAreaW - bonusW, 22), baseValStr, baseStyle);
             }
 
@@ -583,7 +612,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleLeft,
                 fontSize = 10
             };
-            lvStyle.normal.textColor = new Color(0.7f, 0.75f, 0.85f);
+            SetTextColor(lvStyle, new Color(0.7f, 0.75f, 0.85f));
             GUI.Label(new Rect(x, y + 20, w, 18), $"Lv.{lv}", lvStyle);
         }
 
@@ -614,7 +643,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 36
             };
-            mainTitleStyle.normal.textColor = Color.white;
+            SetTextColor(mainTitleStyle, Color.white);
             GUI.Label(new Rect(rect.x, rect.y + 30, rect.width, 50), "ASTRO SURVIVOR", mainTitleStyle);
 
             // 서브 타이틀
@@ -624,7 +653,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 17
             };
-            subTitleStyle.normal.textColor = new Color(1f, 0.9f, 0.3f);
+            SetTextColor(subTitleStyle, new Color(1f, 0.9f, 0.3f));
             GUI.Label(new Rect(rect.x, rect.y + 88, rect.width, 28), "EVOLUTION & UPGRADE", subTitleStyle);
 
             // 슬로건 설명 문구
@@ -633,7 +662,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 13
             };
-            sloganStyle.normal.textColor = new Color(0.95f, 0.95f, 0.95f, 0.9f);
+            SetTextColor(sloganStyle, new Color(0.95f, 0.95f, 0.95f, 0.9f));
             GUI.Label(new Rect(rect.x, rect.y + 130, rect.width, 24), "4단계 패턴 진화형 우주 탄막 회피 & 인크레멘탈 성장 아케이드", sloganStyle);
         }
         #endregion
@@ -653,7 +682,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 20
             };
-            goldHeaderStyle.normal.textColor = new Color(0.1f, 0.1f, 0.1f); // 뚜렷한 진한 검은색
+            SetTextColor(goldHeaderStyle, new Color(0.1f, 0.1f, 0.1f)); // 뚜렷한 진한 검은색
             GUI.Label(new Rect(rect.x, rect.y + 55, rect.width, 32), $"보유 골드: {curGold:N0} G", goldHeaderStyle);
 
             // 6개 스탯 업그레이드 슬롯 (2열 x 3행)
@@ -708,7 +737,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 14
             };
-            titleStyle.normal.textColor = Color.white;
+            SetTextColor(titleStyle, Color.white);
             GUI.Label(new Rect(cardRect.x + 18, cardRect.y + 14, 250, 24), uName, titleStyle);
 
             GUIStyle lvStyle = new GUIStyle(GUI.skin.label)
@@ -716,7 +745,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleLeft,
                 fontSize = 12
             };
-            lvStyle.normal.textColor = isMax ? new Color(1f, 0.8f, 0.2f) : new Color(0.7f, 0.85f, 1f);
+            SetTextColor(lvStyle, isMax ? new Color(1f, 0.8f, 0.2f) : new Color(0.7f, 0.85f, 1f));
             string lvText = isMax ? $"MAX LEVEL ({lv})" : $"Lv. {lv} / {maxLv}";
             GUI.Label(new Rect(cardRect.x + 18, cardRect.y + 40, 250, 20), lvText, lvStyle);
 
@@ -727,7 +756,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 13
             };
-            curStatStyle.normal.textColor = new Color(0.4f, 0.95f, 0.5f);
+            SetTextColor(curStatStyle, new Color(0.4f, 0.95f, 0.5f));
             GUI.Label(new Rect(cardRect.x + 18, cardRect.y + 70, 250, 24), $"현재: {curStat}", curStatStyle);
 
             // 강화 버튼
@@ -764,7 +793,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 13
             };
-            tipStyle.normal.textColor = new Color(0.85f, 0.9f, 1f);
+            SetTextColor(tipStyle, new Color(0.85f, 0.9f, 1f));
             GUI.Label(new Rect(rect.x, rect.y + 55, rect.width, 24), "출격할 전투기의 도색과 모델을 선택하세요! (인게임에 실시간 적용)", tipStyle);
 
             string currentSelected = UpgradeManager.Instance != null ? UpgradeManager.Instance.CurrentShipColor : "blue";
@@ -810,7 +839,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 14
             };
-            nameStyle.normal.textColor = isSelected ? new Color(0.3f, 0.9f, 1f) : Color.white;
+            SetTextColor(nameStyle, isSelected ? new Color(0.3f, 0.9f, 1f) : Color.white);
             GUI.Label(new Rect(cardRect.x + 10, cardRect.y + 20, cardRect.width - 20, 24), name, nameStyle);
 
             // 비행기 텍스처
@@ -844,7 +873,7 @@ namespace FallingDodger.UI
                 fontSize = 11,
                 richText = true
             };
-            descStyle.normal.textColor = new Color(0.85f, 0.9f, 0.95f);
+            SetTextColor(descStyle, new Color(0.85f, 0.9f, 0.95f));
             GUI.Label(new Rect(cardRect.x + 10, cardRect.y + 215, cardRect.width - 20, 50), shipDesc, descStyle);
 
             // 선택 버튼
@@ -882,7 +911,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 15
             };
-            infoHeader.normal.textColor = new Color(0.08f, 0.08f, 0.08f); // 진한 검은색
+            SetTextColor(infoHeader, new Color(0.08f, 0.08f, 0.08f)); // 진한 검은색
             GUILayout.Label("화면 설정 (Screen Resolution)", infoHeader);
 
             GUIStyle infoBody = new GUIStyle(GUI.skin.label)
@@ -890,7 +919,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 12
             };
-            infoBody.normal.textColor = new Color(0.18f, 0.18f, 0.18f); // 짙은 먹색 볼드
+            SetTextColor(infoBody, new Color(0.18f, 0.18f, 0.18f)); // 짙은 먹색 볼드
             GUILayout.Label("• 목표 해상도: 1280 x 720 (16:9 가로 고정 비율)\n• 창 모드 / 전체 화면에서도 가상 매트릭스로 비율이 유지됩니다.", infoBody);
             GUILayout.Space(16);
 
@@ -945,7 +974,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleCenter,
                 fontSize = 12
             };
-            tip.normal.textColor = Color.gray;
+            SetTextColor(tip, Color.gray);
             GUILayout.Label("도전할 난이도 스테이지를 선택하세요", tip);
             GUILayout.Space(12);
 
@@ -1006,37 +1035,75 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 15
             };
-            goldStyle.normal.textColor = new Color(1f, 0.88f, 0.2f);
+            SetTextColor(goldStyle, new Color(1f, 0.88f, 0.2f));
             GUI.Label(goldRect, $"★ {gold:N0} G", goldStyle);
 
-            // [중앙]: 진행도 프로그레스 바 (X = 290, W = 700)
+            // [중앙]: 진행도 프로그레스 바 또는 보스전 전용 HUD (X = 290, W = 700)
             Rect progressRect = new Rect(290, topY, 700, barH);
             DrawHUDBox(progressRect);
 
-            float survTime = _gameManager != null ? _gameManager.SurvivalTime : 0f;
-            float clearTime = _gameManager != null ? _gameManager.StageClearTime : 30f;
-            float ratio = Mathf.Clamp01(survTime / clearTime);
-            int curStage = _gameManager != null ? _gameManager.CurrentStage : 1;
-
-            // 내부 Fill 바
-            Rect fillTrack = new Rect(progressRect.x + 12, progressRect.y + 12, progressRect.width - 24, progressRect.height - 24);
-            GUI.color = new Color(0.15f, 0.15f, 0.15f, 0.8f);
-            if (_panelTex != null) GUI.DrawTexture(fillTrack, _panelTex);
-
-            Rect fillBar = new Rect(fillTrack.x, fillTrack.y, fillTrack.width * ratio, fillTrack.height);
-            GUI.color = new Color(0.2f, 0.7f, 1f);
-            if (_blueBtnTex != null) GUI.DrawTexture(fillBar, _blueBtnTex);
-            GUI.color = Color.white;
-
-            // 라벨 오버레이
-            GUIStyle progStyle = new GUIStyle(GUI.skin.label)
+            if (_gameManager != null && _gameManager.IsBossPhase && _gameManager.CurrentBoss != null)
             {
-                alignment = TextAnchor.MiddleCenter,
-                fontStyle = FontStyle.Bold,
-                fontSize = 13
-            };
-            progStyle.normal.textColor = Color.white;
-            GUI.Label(progressRect, $"STAGE {curStage}   |   생존: {survTime:F1}s / {clearTime:F0}s  ({Mathf.RoundToInt(ratio * 100)}%)", progStyle);
+                var boss = _gameManager.CurrentBoss;
+                float overheatRatio = boss.OverheatRatio;
+
+                // 내부 Fill 바 (붉은빛 과열 게이지)
+                Rect fillTrack = new Rect(progressRect.x + 12, progressRect.y + 12, progressRect.width - 24, progressRect.height - 24);
+                GUI.color = new Color(0.12f, 0.08f, 0.08f, 0.9f);
+                if (_panelTex != null) GUI.DrawTexture(fillTrack, _panelTex);
+
+                Rect fillBar = new Rect(fillTrack.x, fillTrack.y, fillTrack.width * overheatRatio, fillTrack.height);
+                Color overheatColor = Color.Lerp(new Color(1f, 0.55f, 0.1f), new Color(1f, 0.15f, 0.15f), overheatRatio);
+                GUI.color = overheatColor;
+                if (_redBtnTex != null) GUI.DrawTexture(fillBar, _redBtnTex);
+                GUI.color = Color.white;
+
+                // 붉은 테두리 경고 점멸
+                float borderAlpha = 0.6f + Mathf.PingPong(Time.time * 3f, 0.4f);
+                DrawBorder(progressRect, new Color(1f, 0.2f, 0.2f, borderAlpha), 2);
+
+                // 라벨 오버레이
+                GUIStyle bossStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 13
+                };
+                SetTextColor(bossStyle, Color.white);
+
+                float remainSec = Mathf.Max(0f, boss.BattleDuration - boss.Timer);
+                string bossStatusStr = overheatRatio >= 1.0f ?
+                    $"[BOSS] {boss.BossName}   //   [CRITICAL OVERHEAT - 폭발 임박!]" :
+                    $"[BOSS] {boss.BossName}   //   코어 과열: {Mathf.RoundToInt(overheatRatio * 100)}% ({remainSec:F1}s 남음)";
+                GUI.Label(progressRect, bossStatusStr, bossStyle);
+            }
+            else
+            {
+                float survTime = _gameManager != null ? _gameManager.SurvivalTime : 0f;
+                float clearTime = _gameManager != null ? _gameManager.StageClearTime : 30f;
+                float ratio = Mathf.Clamp01(survTime / clearTime);
+                int curStage = _gameManager != null ? _gameManager.CurrentStage : 1;
+
+                // 내부 Fill 바
+                Rect fillTrack = new Rect(progressRect.x + 12, progressRect.y + 12, progressRect.width - 24, progressRect.height - 24);
+                GUI.color = new Color(0.15f, 0.15f, 0.15f, 0.8f);
+                if (_panelTex != null) GUI.DrawTexture(fillTrack, _panelTex);
+
+                Rect fillBar = new Rect(fillTrack.x, fillTrack.y, fillTrack.width * ratio, fillTrack.height);
+                GUI.color = new Color(0.2f, 0.7f, 1f);
+                if (_blueBtnTex != null) GUI.DrawTexture(fillBar, _blueBtnTex);
+                GUI.color = Color.white;
+
+                // 라벨 오버레이
+                GUIStyle progStyle = new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleCenter,
+                    fontStyle = FontStyle.Bold,
+                    fontSize = 13
+                };
+                SetTextColor(progStyle, Color.white);
+                GUI.Label(progressRect, $"STAGE {curStage}   |   생존: {survTime:F1}s / {clearTime:F0}s  ({Mathf.RoundToInt(ratio * 100)}%)", progStyle);
+            }
 
             // [우측]: 체력 및 실드 아이콘 (X = 1020, W = 220)
             Rect lifeRect = new Rect(1020, topY, 220, barH);
@@ -1052,7 +1119,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 13
             };
-            lifeStyle.normal.textColor = new Color(1f, 0.35f, 0.35f);
+            SetTextColor(lifeStyle, new Color(1f, 0.35f, 0.35f));
 
             string lifeStr = $"HP: {hp}/{maxHp}";
             if (shield > 0) lifeStr += $"  (SHD: +{shield})";
@@ -1129,7 +1196,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 18
             };
-            failStyle.normal.textColor = new Color(0.9f, 0.2f, 0.2f);
+            SetTextColor(failStyle, new Color(0.9f, 0.2f, 0.2f));
             GUILayout.Label("MISSION FAILED", failStyle);
 
             GUIStyle descStyle = new GUIStyle(GUI.skin.label)
@@ -1138,7 +1205,7 @@ namespace FallingDodger.UI
                 fontSize = 11,
                 wordWrap = true
             };
-            descStyle.normal.textColor = Color.gray;
+            SetTextColor(descStyle, Color.gray);
             GUILayout.Label($"[HQ 통신 // 엘레나]\n\"신호 두절... 탈출 포드 사출! 아스트로-1, 대답하세요...!\"\n생존 시간: {_gameManager.SurvivalTime:F1}초 | 상점에서 스탯을 강화해 다시 도전하세요!", descStyle);
             GUILayout.Space(14);
 
@@ -1180,7 +1247,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 20
             };
-            title.normal.textColor = new Color(0.2f, 0.8f, 1f);
+            SetTextColor(title, new Color(0.2f, 0.8f, 1f));
             GUILayout.Label($"STAGE {_gameManager.CurrentStage} CLEARED!", title);
             GUILayout.Space(10);
 
@@ -1204,7 +1271,7 @@ namespace FallingDodger.UI
                 fontSize = 11,
                 fontStyle = FontStyle.Bold
             };
-            victoryRadio.normal.textColor = new Color(0.25f, 0.9f, 0.45f);
+            SetTextColor(victoryRadio, new Color(0.25f, 0.9f, 0.45f));
             GUILayout.Label("[HQ 통신 // 엘레나] \"보스 격침 확인! 대단한 비행이었습니다, 아스트로-1!\"", victoryRadio);
             GUILayout.Space(6);
 
@@ -1217,12 +1284,12 @@ namespace FallingDodger.UI
             };
             if (_gameManager.IsNewStarRecord)
             {
-                goldRewardStyle.normal.textColor = new Color(1f, 0.85f, 0.1f);
+                SetTextColor(goldRewardStyle, new Color(1f, 0.85f, 0.1f));
                 GUILayout.Label($"★ 신규 별 달성 보너스: +{_gameManager.LastAwardedGold} G!", goldRewardStyle);
             }
             else
             {
-                goldRewardStyle.normal.textColor = Color.gray;
+                SetTextColor(goldRewardStyle, Color.gray);
                 GUILayout.Label("이미 최고 별점을 달성한 스테이지입니다.", goldRewardStyle);
             }
             GUILayout.Space(16);
@@ -1290,10 +1357,10 @@ namespace FallingDodger.UI
                 fontSize = 22,
                 wordWrap = false
             };
-            opTitleStyle.normal.textColor = new Color(0.08f, 0.08f, 0.08f);
+            SetTextColor(opTitleStyle, new Color(0.08f, 0.08f, 0.08f));
             string opName = GetOperationName(stage);
             string opSector = GetOperationSector(stage);
-            GUILayout.Label($"{opName}   //   {opSector}", opTitleStyle);
+            GUILayout.Label($"{opName}   |   {opSector}", opTitleStyle);
             GUILayout.Space(12);
 
             // 좌우 2분할 레이아웃
@@ -1306,7 +1373,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 18
             };
-            subHeader.normal.textColor = new Color(0.08f, 0.28f, 0.65f);
+            SetTextColor(subHeader, new Color(0.08f, 0.28f, 0.65f));
             GUILayout.Label("■ 전술 오퍼레이터 브리핑 (HQ 통신)", subHeader);
             GUILayout.Space(6);
 
@@ -1316,7 +1383,7 @@ namespace FallingDodger.UI
                 wordWrap = true,
                 richText = true
             };
-            briefBody.normal.textColor = new Color(0.12f, 0.12f, 0.12f);
+            SetTextColor(briefBody, new Color(0.12f, 0.12f, 0.12f));
             GUILayout.Label(GetOperationBriefingText(stage), briefBody);
             GUILayout.EndVertical();
 
@@ -1332,7 +1399,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 17
             };
-            intelTitle.normal.textColor = new Color(0.85f, 0.18f, 0.1f);
+            SetTextColor(intelTitle, new Color(0.85f, 0.18f, 0.1f));
 
             GUIStyle intelBody = new GUIStyle(GUI.skin.label)
             {
@@ -1340,7 +1407,7 @@ namespace FallingDodger.UI
                 wordWrap = true,
                 richText = true
             };
-            intelBody.normal.textColor = new Color(0.14f, 0.14f, 0.14f);
+            SetTextColor(intelBody, new Color(0.14f, 0.14f, 0.14f));
 
             GUILayout.Label($"[레벨 기믹] {GetHazardName(stage)}", intelTitle);
             GUILayout.Label(GetHazardDesc(stage), intelBody);
@@ -1501,7 +1568,7 @@ namespace FallingDodger.UI
                 fontStyle = FontStyle.Bold,
                 fontSize = 12
             };
-            speakerStyle.normal.textColor = new Color(0.3f, 0.95f, 1f, alpha);
+            SetTextColor(speakerStyle, new Color(0.3f, 0.95f, 1f, alpha));
             GUI.Label(new Rect(barRect.x + 16, barRect.y, 160, 36), $"[{_radioSpeaker}]", speakerStyle);
 
             // 메시지 라벨
@@ -1510,7 +1577,7 @@ namespace FallingDodger.UI
                 alignment = TextAnchor.MiddleLeft,
                 fontSize = 12
             };
-            msgStyle.normal.textColor = new Color(0.95f, 0.95f, 0.95f, alpha);
+            SetTextColor(msgStyle, new Color(0.95f, 0.95f, 0.95f, alpha));
             GUI.Label(new Rect(barRect.x + 180, barRect.y, barRect.width - 195, 36), _radioMessage, msgStyle);
         }
 

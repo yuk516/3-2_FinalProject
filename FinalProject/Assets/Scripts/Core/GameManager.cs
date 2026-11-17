@@ -7,6 +7,8 @@ using UnityEngine.InputSystem;
 using FallingDodger.Player;
 using FallingDodger.Patterns;
 using FallingDodger.Utils;
+using FallingDodger.Boss;
+using FallingDodger.UI;
 
 namespace FallingDodger.Core
 {
@@ -54,6 +56,10 @@ namespace FallingDodger.Core
         private PlayerController _playerController;
         private StagePatternSpawner _spawner;
 
+        // 보스전 상태 관리
+        private bool _isBossPhase = false;
+        private BossBase _currentBoss;
+
         // 이벤트
         public event Action<GameState> OnGameStateChanged;
         public event Action<float> OnSurvivalTimeChanged;
@@ -68,6 +74,8 @@ namespace FallingDodger.Core
         public int LastEarnedStars => _lastEarnedStars;
         public int LastAwardedGold => _lastAwardedGold;
         public bool IsNewStarRecord => _isNewStarRecord;
+        public bool IsBossPhase => _isBossPhase;
+        public BossBase CurrentBoss => _currentBoss;
 
         private void Awake()
         {
@@ -151,10 +159,10 @@ namespace FallingDodger.Core
                 _goldTimer = 0f;
             }
 
-            // 스테이지 목표 시간 달성 검사
-            if (_survivalTime >= _stageClearTime)
+            // 스테이지 목표 시간(30초) 생존 달성 시 보스전 페이즈 진입
+            if (_survivalTime >= _stageClearTime && !_isBossPhase)
             {
-                ClearStage();
+                StartBossPhase();
             }
         }
 
@@ -194,6 +202,37 @@ namespace FallingDodger.Core
                     GoToTitle();
                 }
             }
+
+            // [디버그/테스트 단축키] 스페이스바(Space) 또는 넘버패드 1(Keypad1/Alpha1/Enter) 누를 시 30초 대기 없이 즉시 보스전 진입
+            bool bossTestPressed = false;
+#if ENABLE_INPUT_SYSTEM
+            if (keyboard != null && (keyboard.spaceKey.wasPressedThisFrame ||
+                                     keyboard.numpad1Key.wasPressedThisFrame ||
+                                     keyboard.digit1Key.wasPressedThisFrame ||
+                                     keyboard.numpadEnterKey.wasPressedThisFrame))
+            {
+                bossTestPressed = true;
+            }
+#endif
+            if (!bossTestPressed)
+            {
+                try
+                {
+                    if (Input.GetKeyDown(KeyCode.Space) ||
+                        Input.GetKeyDown(KeyCode.Keypad1) ||
+                        Input.GetKeyDown(KeyCode.Alpha1) ||
+                        Input.GetKeyDown(KeyCode.KeypadEnter))
+                    {
+                        bossTestPressed = true;
+                    }
+                }
+                catch { }
+            }
+            if (bossTestPressed && _currentState == GameState.Playing && !_isBossPhase)
+            {
+                _survivalTime = _stageClearTime;
+                StartBossPhase();
+            }
         }
 
         public void PauseGame()
@@ -218,6 +257,7 @@ namespace FallingDodger.Core
         {
             Time.timeScale = 1f;
             _currentState = GameState.Title;
+            StopBossIfActive();
             if (_spawner != null)
             {
                 _spawner.StopSpawning();
@@ -239,6 +279,7 @@ namespace FallingDodger.Core
         {
             Time.timeScale = 1f;
             _currentState = GameState.StageSelect;
+            StopBossIfActive();
             if (_spawner != null)
             {
                 _spawner.StopSpawning();
@@ -254,6 +295,7 @@ namespace FallingDodger.Core
             Time.timeScale = 1f;
             _currentStage = Mathf.Clamp(stageNumber, 1, 4);
             _currentState = GameState.Briefing;
+            StopBossIfActive();
             if (_spawner != null)
             {
                 _spawner.StopSpawning();
@@ -305,6 +347,7 @@ namespace FallingDodger.Core
             _survivalTime = 0f;
             _goldTimer = 0f;
             _currentState = GameState.Playing;
+            StopBossIfActive();
 
             ResetPlayer(isActive: true);
 
@@ -349,6 +392,104 @@ namespace FallingDodger.Core
             OnGoldChanged?.Invoke(_currentGold);
             return true;
         }
+
+        #region 보스전 페이즈 관리
+        /// <summary>
+        /// 30초 생존 완료 시 호출: 일반 스폰 정지, 카메라 줌아웃(5.0 -> 7.2), 보스 기함 출현
+        /// </summary>
+        public void StartBossPhase()
+        {
+            _isBossPhase = true;
+
+            // 일반 웨이브 스폰 중지 및 잔여 장애물 소거
+            if (_spawner != null)
+            {
+                _spawner.StopSpawning();
+                _spawner.ClearAllObstacles();
+            }
+
+            // 오퍼레이터 비상 경보 무전
+            InGameHUD hud = FindAnyObjectByType<InGameHUD>();
+            if (hud != null)
+            {
+                hud.TriggerRadio("CRITICAL ALERT // ELENA", "WARNING! 적 기함 진입! 카메라 시야 확장 완료, 패턴을 회피하세요!", 4.5f);
+            }
+
+            // 스테이지별 보스 스폰 (보스 인트로 루틴에서 상단 클로즈업 -> 전장 줌아웃 시네마틱 카메라 자동 실행)
+            SpawnStageBoss(_currentStage);
+
+            Debug.Log($"[GameManager] 스테이지 {_currentStage} 보스전 돌입!");
+        }
+
+        private void SpawnStageBoss(int stage)
+        {
+            StopBossIfActive();
+            _isBossPhase = true;
+
+            GameObject bossObj = new GameObject($"Boss_Stage_{stage}");
+            switch (stage)
+            {
+                case 1:
+                    _currentBoss = bossObj.AddComponent<Stage1BossApexScout>();
+                    break;
+                case 2:
+                    _currentBoss = bossObj.AddComponent<Stage2BossNovaDestroyer>();
+                    break;
+                case 3:
+                    _currentBoss = bossObj.AddComponent<Stage3BossCrimsonLeviathan>();
+                    break;
+                case 4:
+                    _currentBoss = bossObj.AddComponent<Stage4BossChaosEmperor>();
+                    break;
+                default:
+                    _currentBoss = bossObj.AddComponent<Stage1BossApexScout>();
+                    break;
+            }
+
+            if (_currentBoss != null)
+            {
+                _currentBoss.OnBossDefeated += HandleBossDefeated;
+            }
+        }
+
+        private void HandleBossDefeated()
+        {
+            int reward = _currentBoss != null ? _currentBoss.RewardGold : 350;
+            AddGold(reward);
+            _currentBoss = null;
+            _isBossPhase = false;
+
+            // 카메라 줌 복원 (7.2 -> 5.0)
+            if (CameraShake.Instance != null)
+            {
+                CameraShake.Instance.ResetCameraZoom(1.2f);
+            }
+
+            InGameHUD hud = FindAnyObjectByType<InGameHUD>();
+            if (hud != null)
+            {
+                hud.TriggerRadio("HQ // ELENA", $"보스 모함 격침 확인! 대량의 전리품 골드(+{reward}G)를 확보했습니다!", 4.0f);
+            }
+
+            // 최종 클리어 처리
+            ClearStage();
+        }
+
+        public void StopBossIfActive()
+        {
+            if (_currentBoss != null)
+            {
+                _currentBoss.StopBoss();
+                _currentBoss = null;
+            }
+            _isBossPhase = false;
+
+            if (CameraShake.Instance != null)
+            {
+                CameraShake.Instance.ResetCameraZoom(0.5f);
+            }
+        }
+        #endregion
 
         /// <summary>
         /// [기획서 반영] 잔여 체력에 따른 별(1~3성) 판정 및 최고 기록 경신 시에만 보너스 골드 지급
@@ -399,6 +540,7 @@ namespace FallingDodger.Core
         {
             Time.timeScale = 1f;
             _currentState = GameState.GameOver;
+            StopBossIfActive();
             if (_spawner != null) _spawner.StopSpawning();
 
             OnGameStateChanged?.Invoke(_currentState);
@@ -461,6 +603,12 @@ namespace FallingDodger.Core
                 _playerStats.gameObject.SetActive(isActive);
                 _playerStats.transform.position = new Vector3(0f, -3.5f, 0f);
                 _playerStats.transform.rotation = Quaternion.identity;
+            }
+
+            if (_playerController != null)
+            {
+                _playerController.IsInputLocked = false;
+                _playerController.SnapToBaseline();
             }
         }
     }
