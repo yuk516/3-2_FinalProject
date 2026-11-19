@@ -545,6 +545,7 @@ MonoBehaviour:
   _shipGreen: {fileID: 0}
   _shipOrange: {fileID: 0}
   _shipRed: {fileID: 0}
+  _baselineY: -3.5
 --- !u!114 &1368095537
 MonoBehaviour:
   m_ObjectHideFlags: 0
