@@ -46,6 +46,7 @@ namespace FallingDodger.Player
 
         [Header("기준 Y 위치 및 입력 잠금 제어")]
         [SerializeField] private float _baselineY = -3.5f;
+        private float _defaultBaselineY = -3.5f;
         private bool _isInputLocked = false;
 
         public bool IsInputLocked
@@ -55,6 +56,22 @@ namespace FallingDodger.Player
         }
 
         public float BaselineY => _baselineY;
+
+        /// <summary>
+        /// 보스전 화각 확대 시 플레이어 바닥 기준선 Y좌표 변경 (-3.5f -> -5.3f)
+        /// </summary>
+        public void SetTargetBaselineY(float targetY)
+        {
+            _baselineY = targetY;
+        }
+
+        /// <summary>
+        /// 일반 스테이지 기본 바닥 기준선(-3.5f)으로 복원
+        /// </summary>
+        public void ResetBaseline()
+        {
+            _baselineY = _defaultBaselineY;
+        }
 
         private void Awake()
         {
@@ -196,6 +213,16 @@ namespace FallingDodger.Player
             }
         }
 
+        private Vector2 _externalForce = Vector2.zero;
+
+        /// <summary>
+        /// 블랙홀 중력 인력 등 외부 물리 힘 적용
+        /// </summary>
+        public void AddExternalForce(Vector2 force)
+        {
+            _externalForce += force;
+        }
+
         /// <summary>
         /// 이동 속도 적용
         /// </summary>
@@ -203,7 +230,8 @@ namespace FallingDodger.Player
         {
             Vector2 direction = new Vector2(_horizontalInput, _verticalInput).normalized;
             _targetVelocity = direction * _stats.MoveSpeed;
-            _rb.linearVelocity = _targetVelocity;
+            _rb.linearVelocity = _targetVelocity + _externalForce;
+            _externalForce = Vector2.zero;
         }
 
         /// <summary>

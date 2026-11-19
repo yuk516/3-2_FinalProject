@@ -77,19 +77,50 @@
   - 브리핑 상단 작전명 100% 영문 표기 (`OPERATION: STONEBREAK | SECTOR 1: DEEP ASTEROID BELT`)
   - 모든 버튼 및 라벨의 `SetTextColor`를 통한 호버 텍스트 색상 완벽 유지
 
-#### ■ 3단계: 단계별 특이 구조물 & 레벨 디자인 기믹 (진행 예정)
-- [ ] 2단계: 중앙 회전 우주선 잔해 장애물 (Space Debris)
-- [ ] 3단계: 플레이어를 천천히 끌어당기는 소형 블랙홀 (Gravity Hazard)
-- [ ] 4단계: 주기적으로 켜지고 꺼지는 전자기 레이저 격벽 (Laser Grid)
+#### [x] 3단계 (완료): 단계별 특이 구조물 & 레벨 디자인 기믹 및 플레이 피드백 반영
+- [x] **1단계 보스: 마름모 별 탄막 완만한 플레이어 유도 추적 (`HomingStarProjectile`)**:
+  - 마름모 별 탄막 3방향/5방향 방사 시 너무 빠르지 않은 회전율(1.6f)로 2.4초간 플레이어를 완만하게 곡선 추적하여 공략 가능한 회피 궤적 제공
+- [x] **2단계: 순항형 전함 거대 잔해 장애물 (`SpaceDebrisHazard.cs`)**:
+  - 고도 하향 침투(Y=0.85) 및 좌우 왕복 순항(X: -3.6~+3.6)으로 플레이어 안전 구역 지속 추적/압박
+  - 3초마다 선체 붉은 경고 점멸 후 고에너지 네온 플라즈마 레이저탄(외곽 레드 + 내부 고열 옐로우 코어) 3방향 일제 사격
+- [x] **3단계: 소형 중력 왜곡 블랙홀 강화 (`GravityHazard.cs`)**:
+  - Y=1.0 고도 침투 및 전 화면에 걸친 강력한 횡방향 중력 흡인(초당 4.0~7.0m/s) 주입 (가만히 있으면 블랙홀로 끌려감)
+  - 1.8초마다 거대한 보라빛 중력 펄스 충격파 링 방출로 시각 피드백 명확화
+- [x] **4단계: 주기적 전자기 레이저 격벽 가시화 및 조기 가동 (`LaserGridHazard.cs`)**:
+  - `LoadSpriteSafe` 서브에셋 완벽 로드 및 2중 네온/코어 고압 레이저 격벽 방출
+  - 5초부터 4회 사이클(5초, 11초, 17초, 23초)로 전장 종단 격벽 작동
+- [x] **4단계 기본 탄막 상단 스폰 위치 상향 조정 (`StagePatternSpawner.cs`)**:
+  - 거대 탄막 스폰 오프셋을 1.2f -> 3.2f로 상향하여 화면 상단 밖에서 여유 있게 내려오도록 가시성/대응 시간 확보
+- [x] **전 보스전 줌아웃 시 플레이어 Y좌표 바닥 최적화 (`PlayerController.cs`, `BossBase.cs`)**:
+  - 보스전 7.5 줌아웃 시 플레이어 기준선을 평상시와 같은 화면 하단 바닥 비율(-5.3f)로 자동 재배치하여 공중에 붕 떠 보이는 현상 원천 해결
+  - 보스 격퇴 및 스테이지 재시작 시 -3.5f로 자연스럽게 복원
+- [x] **보스 인트로 카메라 줌아웃 시 배경 잘림 해결 (`StageBackgroundManager.cs`)**:
+  - 배경 스케일을 32.0 x 46.0으로 대폭 확장 및 카메라 추종 패럴랙스(LateUpdate) 적용으로 카메라 팬업/줌아웃 시 시야 이탈 원천 차단
+- [x] **3단계/4단계 보스 역류 탄막 스폰 위치 하향 및 안전 통로(Gaps) 확보 (`Stage3BossCrimsonLeviathan.cs`, `Stage4BossChaosEmperor.cs`)**:
+  - 역류 탄막 스폰 고도를 플레이어 코앞($Y=-5.2f \sim -6.2f$)에서 화면 밖($Y=-8.5f$)으로 완전히 내려 플레이어($Y=-5.3f$)가 탄환이 올라오는 것을 미리 인지할 수 있도록 개선
+  - 3단계: 중앙 통로(폭 4.0m, $X \in [-2.0, 2.0]$) 개방 및 투사체 간 간격 확보
+  - 4단계: 중앙 안전 채널(폭 2.2m 이상) 및 좌우 회피 통로(인덱스 스킵)를 뚫어 역류 탄막 사이로 회피 기동 가능하도록 밸런스 조정
+- [x] **2단계 레벨 기믹 주체 외형 전면 리디자인 (`SpaceDebrisHazard.cs`)**:
+  - 파손된 플레이어 기체 스프라이트 대신 대형 외계 중순양함 파괴 선체(`enemyBlack4`, 2.5배 스케일, 건메탈 도색)로 전면 교체
+  - 요새형 포탑 허브(`turretBase_big`) 및 하향 지향 트윈 중입자 레일건 주포(`gun09`) 2문 탑재
+  - 절단된 그을린 장갑 날개(`wingRed_4`), 선체 균열 데칼(`scratch2`), 노출된 초고열 융합로 코어 펄스(`laserRed08`) 및 화재 이펙트 결합
+  - 비현실적인 360도 회전을 배제하고, 무중력 공간에서 묵직하게 좌우로 표류하며 기우는 리얼한 전함 틸팅(Zero-G Listing) 연출 적용
+- [x] **시나리오 대본(`Docs/시나리오_대본.txt`) 및 인게임 브리핑/하단 1줄 경보 무전(`InGameHUD.cs`) 100% 최신화 완료**
 
-#### ■ 4단계: 최종 오디오 완성, 밸런스 총괄 튜닝 & 빌드 (마무리)
+#### ■ 4단계: 오디오 장착, 밸런스 검증, UI/UX 디자인 개편 & 최종 빌드 (마무리)
 - [ ] BGM(타이틀/인게임) 및 보스 경보 사이렌/효과음(SFX) 장착
 - [ ] 전체 난이도 및 상점/캐릭터 성장 루프 밸런스 최종 검증
+- [ ] **UI/UX 디자인 및 비주얼 폴리싱 개편 (`Docs/design.md` 가이드라인 반영)**:
+  - 밸런스 테스트 검증 완료 후 진행
+  - 시각적 위계(Visual Hierarchy), 버튼 반응성/마이크로 인터랙션(Game Feel & Juiciness)
+  - 4px/8px 여백 그리드 시스템 및 SFX 메탈릭/네온 테마 일관성 강화
+  - 플랫/AI스러운 UI 방지 및 가독성(텍스트 외곽선/음영) 고도화
 - [ ] 최종 Standalone 실행 파일(.exe) 빌드 및 제출 준비
 
 ---
 
 ## 3. 핵심 파일 맵
+- `Docs/design.md`: 게임 UI/UX 디자인 시스템 및 비주얼 폴리싱 가이드라인 문서 (밸런스 테스트 후 디자인 수정 기준)
 - `Docs/기말 프로젝트 설정.txt`: 프로젝트 종합 기획 및 상점 수치/비용/캐릭터 패시브 기준 문서
 - `Docs/시나리오_대본.txt`: 1~4단계 시나리오, 브리핑 대본, 라디오 무전, 보스 및 기믹 설정서
 - `Assets/Scripts/Core/GameManager.cs`: 게임 상태 머신, 보스전 진입/스폰(1~4단계 분기), Space/NumPad 테스트 키
@@ -102,7 +133,10 @@
 - `Assets/Scripts/Core/StageBackgroundManager.cs`: 1~4단계 고유 우주 배경 교체
 - `Assets/Scripts/Player/PlayerController.cs`: 좌우 이동 조작, 화면 경계 제한, baseline Y 보존, 비행기 외형 스프라이트 교체
 - `Assets/Scripts/Player/PlayerStats.cs`: 체력, 실드, 이동속도, 무적 판정 등
-- `Assets/Scripts/Patterns/StagePatternSpawner.cs`: 1~4단계 장애물/탄막 스폰 알고리즘
+- `Assets/Scripts/Hazards/SpaceDebrisHazard.cs`: 2단계 중앙 회전 우주선 잔해 장애물
+- `Assets/Scripts/Hazards/GravityHazard.cs`: 3단계 소형 중력 왜곡 블랙홀 기믹
+- `Assets/Scripts/Hazards/LaserGridHazard.cs`: 4단계 주기적 전자기 레이저 격벽 기믹
+- `Assets/Scripts/Patterns/StagePatternSpawner.cs`: 1~4단계 장애물/탄막 및 2~4단계 기믹 스폰 알고리즘
 - `Assets/Scripts/Obstacles/FallingObstacle.cs`: 장애물 이동, 충돌, 화면 밖 회수, 실시간 팽창
 - `Assets/Scripts/UI/InGameHUD.cs`: 1280x720 가상 행렬 기반 반응형 OnGUI 시스템 (호버 버그 완벽 수정, 브리핑 영문화)
 - `Assets/Scripts/Utils/CameraShake.cs`: 화면 진동 연출, 시네마틱 보스 인트로(상단 클로즈업 -> 전장 줌아웃 7.5f)

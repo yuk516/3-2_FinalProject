@@ -242,7 +242,7 @@ namespace FallingDodger.Core
             float inv = _baseInvincibility + GetLevel(UpgradeType.Invincibility) * 0.3f;
             int shd = _baseShield + GetLevel(UpgradeType.MaxShield);
 
-            float shopDodge = GetDodgeChanceByLevel(GetLevel(UpgradeType.DodgeChance)) / 100f;
+            float shopDodge = _baseDodgeChance + (GetDodgeChanceByLevel(GetLevel(UpgradeType.DodgeChance)) / 100f);
             float totalDodge = Mathf.Clamp(shopDodge + GetShipPassiveBonusDodge(color), 0f, 0.7f);
 
             float gld = _baseGoldMultiplier + GetLevel(UpgradeType.GoldMultiplier) * 0.2f + GetShipPassiveBonusGold(color);

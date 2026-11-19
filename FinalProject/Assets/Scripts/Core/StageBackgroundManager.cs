@@ -116,16 +116,31 @@ namespace FallingDodger.Core
             _backgroundRenderer.drawMode = SpriteDrawMode.Simple;
             _backgroundRenderer.sortingOrder = -10;
 
-            // 16:9 직교 카메라(높이 10유닛, 가로 약 18유닛)를 빈틈없이 덮도록 스케일 계산
+            // 보스전 카메라 시네마틱(상단 팬업 Y=4.2 및 7.5 대형 줌아웃)에도 빈틈없이 덮도록 스케일 대폭 확장
             float spriteHeight = sprite.rect.height / sprite.pixelsPerUnit;
             float spriteWidth = sprite.rect.width / sprite.pixelsPerUnit;
 
-            float scaleY = 10.5f / spriteHeight;
-            float scaleX = 18.5f / spriteWidth;
+            float targetHeight = 32.0f;
+            float targetWidth = 46.0f;
+            float scaleY = targetHeight / spriteHeight;
+            float scaleX = targetWidth / spriteWidth;
             float finalScale = Mathf.Max(scaleX, scaleY);
 
             _backgroundRenderer.transform.localScale = new Vector3(finalScale, finalScale, 1f);
             _backgroundRenderer.transform.position = Vector3.zero;
+        }
+
+        private void LateUpdate()
+        {
+            if (_backgroundRenderer == null) return;
+
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                // 카메라 이동 시 배경이 카메라 위치의 50%를 부드럽게 추종하여 원근감(Parallax) 부여 및 시야 이탈 원천 차단
+                Vector3 camPos = cam.transform.position;
+                _backgroundRenderer.transform.position = new Vector3(camPos.x * 0.4f, camPos.y * 0.5f, 0f);
+            }
         }
     }
 }

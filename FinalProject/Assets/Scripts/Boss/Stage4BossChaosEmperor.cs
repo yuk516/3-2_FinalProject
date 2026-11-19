@@ -222,10 +222,10 @@ namespace FallingDodger.Boss
         }
 
         /// <summary>
-        /// 패턴 2: 차원 붕괴 & 상하 중력 협공 탄막 (총 49발)
+        /// 패턴 2: 차원 붕괴 & 상하 중력 협공 탄막
         /// 1) 상단 보스 첨탑에서 하향 24발의 중력 레이저 융단 폭격
-        /// 2) 하단 화면 경계에서 상향 24발의 시공간 왜곡 탄환 역류
-        /// 3) 중앙에서 서서히 팽창(1.4x -> 3.8x)하며 낙하하는 카오스 보이드 싱귤래리티 1기 (총 49투사체)
+        /// 2) 하단 화면 밖(Y: -8.5)에서 상향 왜곡 탄환 역류 (중앙 및 측면 안전 통로 확보)
+        /// 3) 중앙에서 서서히 팽창(1.4x -> 3.8x)하며 낙하하는 카오스 보이드 싱귤래리티 1기
         /// </summary>
         private IEnumerator Pattern2_GravityCollapseAndDualBarrage()
         {
@@ -238,16 +238,23 @@ namespace FallingDodger.Boss
 
             if (_state != BossState.Active) yield break;
 
-            // 2단계: 하단 역류 탄막 24발 (화면 하단 Y: -5.0에서 위로 솟구침)
+            // 2단계: 하단 역류 탄막 (화면 밖 Y: -8.5f에서 올라오며, 반응 및 회피 가능한 안전 통로 형성)
             for (int i = 0; i < 24; i++)
             {
                 if (_state != BossState.Active) yield break;
-                float startX = Mathf.Lerp(-6.2f, 6.2f, (float)i / 23f);
-                Vector3 bottomPos = new Vector3(startX, -5.2f, 0f);
-                Vector2 upDir = Vector2.up;
-                SpawnProjectile(bottomPos, upDir, speed: 6.0f, sprite: _chaosStarSprite, scale: 1.35f, isRot: true);
 
-                if (i % 6 == 0) yield return new WaitForSeconds(0.06f);
+                // 안전 통로 (Gaps): 중앙 통로 (i: 10, 11, 12, 13 = 폭 2.2m 이상) 및 좌우 회피 통로 (i: 4, 5 및 18, 19)
+                if ((i >= 10 && i <= 13) || i == 4 || i == 5 || i == 18 || i == 19)
+                {
+                    continue; // 빈 공간 형성으로 회피 기동 가능
+                }
+
+                float startX = Mathf.Lerp(-6.2f, 6.2f, (float)i / 23f);
+                Vector3 bottomPos = new Vector3(startX, -8.5f, 0f);
+                Vector2 upDir = Vector2.up;
+                SpawnProjectile(bottomPos, upDir, speed: 5.2f, sprite: _chaosStarSprite, scale: 1.35f, isRot: true);
+
+                if (i % 5 == 0) yield return new WaitForSeconds(0.045f);
             }
 
             yield return new WaitForSeconds(0.25f);

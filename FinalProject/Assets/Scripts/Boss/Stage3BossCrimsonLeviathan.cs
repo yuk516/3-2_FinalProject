@@ -160,23 +160,23 @@ namespace FallingDodger.Boss
         #region 공격 패턴 구현
 
         /// <summary>
-        /// 패턴 1: 바닥 역류 서지 파동 & 상하 협공 화염 탄막 (총 42발)
-        /// 1) 바닥에서 위로 치솟는 기습 역류 탄환 8발 동시 솟구침
+        /// 패턴 1: 바닥 역류 서지 파동 & 상하 협공 화염 탄막 (총 40발)
+        /// 1) 화면 하단 밖(Y: -8.5)에서 솟구치는 상향 역류 탄환 6발 (중앙 및 측면 안전 통로 확보)
         /// 2) 보스 상단에서 쏟아지는 부채꼴 2단 화염탄 28발 (14발 + 14발)
         /// 3) 중앙 융해로 집중 탄환 6발
         /// </summary>
         private IEnumerator Pattern1_FloorSurgeAndDownwardBarrage()
         {
-            // 1단계: 바닥에서 솟구치는 상향 역류 탄환 8발 (3단계 고유 기믹 협공)
-            float startX = -4.2f;
-            float stepX = 1.2f;
-            for (int i = 0; i < 8; i++)
+            // 1단계: 화면 최하단 바닥(-8.5f)에서 솟구치는 상향 역류 탄환 (중앙 및 측면 안전 통로 확보)
+            // 플레이어가 -5.3f 부근에 위치하므로, 화면 밖(-8.5f)에서 여유로운 속도로 올라와 충분한 인지 및 회피 시간 제공
+            float[] surgeLanes = new float[] { -4.6f, -3.3f, -2.0f, 2.0f, 3.3f, 4.6f }; // 중앙 (-2.0f ~ 2.0f, 폭 4.0m) 안전 통로
+            for (int i = 0; i < surgeLanes.Length; i++)
             {
-                Vector2 spawnPos = new Vector2(startX + (i * stepX), -6.2f);
-                SpawnProjectile(spawnPos, Vector2.up, speed: 6.2f, sprite: _starBulletSprite, scale: 1.4f, isRot: true);
+                Vector2 spawnPos = new Vector2(surgeLanes[i], -8.5f);
+                SpawnProjectile(spawnPos, Vector2.up, speed: 5.2f, sprite: _starBulletSprite, scale: 1.35f, isRot: true);
             }
 
-            yield return new WaitForSeconds(0.35f);
+            yield return new WaitForSeconds(0.45f);
 
             if (_state != BossState.Active) yield break;
 

@@ -2,16 +2,17 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using FallingDodger.Obstacles;
+using FallingDodger.Hazards;
 using FallingDodger.Utils;
 
 namespace FallingDodger.Patterns
 {
     /// <summary>
-    /// 3주차: 탄막 수 2배 증강 + 누적형 4단계 진화 패턴 스포너
+    /// 3주차 & 레벨 기믹: 탄막 수 2배 증강 + 누적형 4단계 진화 패턴 및 스테이지별 특이 기믹(잔해, 블랙홀, 레이저격벽) 스포너
     /// 1단계: 고밀도 수직 낙하
-    /// 2단계: 사선 낙하 + 실시간 크기 팽창
-    /// 3단계: 3초 전 경고 표시 + 하단 역류 + 초고속 탄막
-    /// 4단계: 거대 탄막 + 추가 팽창 + 전방위 카오스 폭격
+    /// 2단계: 사선 낙하 + 실시간 크기 팽창 + [중앙 회전 전함 잔해]
+    /// 3단계: 3초 전 경고 표시 + 하단 역류 + [소형 중력 왜곡 블랙홀]
+    /// 4단계: 거대 탄막 + 추가 팽창 + 카오스 폭격 + [전자기 레이저 격벽]
     /// </summary>
     public class StagePatternSpawner : MonoBehaviour
     {
@@ -31,6 +32,7 @@ namespace FallingDodger.Patterns
 
         private bool _isSpawning = false;
         private Coroutine _spawnCoroutine;
+        private Coroutine _hazardCoroutine;
 
         public int CurrentStage
         {
@@ -45,6 +47,7 @@ namespace FallingDodger.Patterns
             if (_isSpawning) StopSpawning();
             _isSpawning = true;
             _spawnCoroutine = StartCoroutine(SpawnRoutine());
+            _hazardCoroutine = StartCoroutine(HazardRoutine());
         }
 
         public void StopSpawning()
@@ -54,6 +57,11 @@ namespace FallingDodger.Patterns
             {
                 StopCoroutine(_spawnCoroutine);
                 _spawnCoroutine = null;
+            }
+            if (_hazardCoroutine != null)
+            {
+                StopCoroutine(_hazardCoroutine);
+                _hazardCoroutine = null;
             }
             StopAllCoroutines();
         }
@@ -65,6 +73,14 @@ namespace FallingDodger.Patterns
             {
                 if (obs != null) Destroy(obs.gameObject);
             }
+
+            // 기믹 오브젝트 제거
+            foreach (var h in FindObjectsByType<SpaceDebrisHazard>(FindObjectsSortMode.None))
+                if (h != null) Destroy(h.gameObject);
+            foreach (var h in FindObjectsByType<GravityHazard>(FindObjectsSortMode.None))
+                if (h != null) Destroy(h.gameObject);
+            foreach (var h in FindObjectsByType<LaserGridHazard>(FindObjectsSortMode.None))
+                if (h != null) Destroy(h.gameObject);
 
             // 남아있는 경고 마커 제거
             GameObject[] warnings = GameObject.FindGameObjectsWithTag("Respawn");
@@ -94,6 +110,79 @@ namespace FallingDodger.Patterns
 
                 yield return new WaitForSeconds(interval);
             }
+        }
+
+        /// <summary>
+        /// 2, 3, 4단계 레벨 디자인 기믹 생명주기 관리 코루틴
+        /// </summary>
+        private IEnumerator HazardRoutine()
+        {
+            switch (_currentStage)
+            {
+                case 2:
+                    // 2단계: 12초에 중앙 회전 우주선 잔해 출현
+                    yield return new WaitForSeconds(12.0f);
+                    if (!_isSpawning) yield break;
+
+                    GameObject debris = new GameObject("Hazard_SpaceDebris");
+                    debris.AddComponent<SpaceDebrisHazard>();
+                    break;
+
+                case 3:
+                    // 3단계: 10초에 1차 중력 왜곡 블랙홀 생성 (X: -2.8, Y: 1.0)
+                    yield return new WaitForSeconds(10.0f);
+                    if (!_isSpawning) yield break;
+
+                    GameObject hole1 = new GameObject("Hazard_GravityHole_1");
+                    hole1.transform.position = new Vector3(-2.8f, 1.0f, 0f);
+                    hole1.AddComponent<GravityHazard>();
+
+                    // 9.0초 후 2차 블랙홀 생성 (반대편 X: +2.8)
+                    yield return new WaitForSeconds(9.0f);
+                    if (!_isSpawning) yield break;
+
+                    GameObject hole2 = new GameObject("Hazard_GravityHole_2");
+                    hole2.transform.position = new Vector3(2.8f, 1.0f, 0f);
+                    hole2.AddComponent<GravityHazard>();
+                    break;
+
+                case 4:
+                    // 4단계: 5초부터 주기적 전자기 레이저 격벽 가동 (총 4사이클 순환)
+                    yield return new WaitForSeconds(5.0f);
+                    if (!_isSpawning) yield break;
+
+                    // 1차 (5초): 좌/우 격벽 동시 가동 -> 중앙 안전지대
+                    SpawnLaserGrid(-3.5f);
+                    SpawnLaserGrid(3.5f);
+
+                    yield return new WaitForSeconds(6.0f);
+                    if (!_isSpawning) yield break;
+
+                    // 2차 (11초): 중앙 격벽 가동 -> 좌/우 안전지대
+                    SpawnLaserGrid(0f);
+
+                    yield return new WaitForSeconds(6.0f);
+                    if (!_isSpawning) yield break;
+
+                    // 3차 (17초): 좌/중앙 격벽 가동 -> 우측 안전지대
+                    SpawnLaserGrid(-3.5f);
+                    SpawnLaserGrid(0f);
+
+                    yield return new WaitForSeconds(6.0f);
+                    if (!_isSpawning) yield break;
+
+                    // 4차 (23초): 우/중앙 격벽 가동 -> 좌측 안전지대
+                    SpawnLaserGrid(3.5f);
+                    SpawnLaserGrid(0f);
+                    break;
+            }
+        }
+
+        private void SpawnLaserGrid(float targetX)
+        {
+            GameObject grid = new GameObject($"Hazard_LaserGrid_{targetX:F1}");
+            LaserGridHazard hazard = grid.AddComponent<LaserGridHazard>();
+            hazard.Initialize(targetX);
         }
 
         private void SpawnObstacleForStage()
@@ -151,9 +240,9 @@ namespace FallingDodger.Patterns
         /// <summary>
         /// [2단계: 사선 낙하 + 점점 커지는 탄막]
         /// </summary>
-        private void SpawnStage2_DiagonalGrowing()
+        private void SpawnStage2_DiagonalGrowing(float offsetY = 1.0f)
         {
-            Vector2 spawnPos = ScreenBounds.GetRandomTopSpawnPosition(spawnOffsetY: 1.0f, paddingX: 0.6f);
+            Vector2 spawnPos = ScreenBounds.GetRandomTopSpawnPosition(spawnOffsetY: offsetY, paddingX: 0.6f);
             float speed = Random.Range(5.0f, 7.5f);
 
             float angleX = Random.Range(-0.45f, 0.45f);
@@ -235,15 +324,16 @@ namespace FallingDodger.Patterns
 
         /// <summary>
         /// [4단계: 거대 탄막 + 추가 팽창 + 전방위 카오스 폭격]
+        /// (피드백 반영: 거대 탄막이 시야 상단 밖(offset: 3.2f)에서 여유 있게 생성되어 내려오도록 수정)
         /// </summary>
         private void SpawnStage4_GiantChaosBarrage()
         {
             float roll = Random.value;
 
-            // 30% 확률로 3방향 거대 부채꼴 탄막
+            // 30% 확률로 3방향 거대 부채꼴 탄막 (상단 밖 3.2 유닛 위에서 스폰)
             if (roll < 0.3f)
             {
-                Vector2 centerPos = ScreenBounds.GetRandomTopSpawnPosition(spawnOffsetY: 1.2f, paddingX: 2.0f);
+                Vector2 centerPos = ScreenBounds.GetRandomTopSpawnPosition(spawnOffsetY: 3.2f, paddingX: 2.0f);
                 float speed = Random.Range(6.5f, 9.0f);
 
                 float[] angles = new float[] { -0.4f, 0f, 0.4f };
@@ -265,7 +355,7 @@ namespace FallingDodger.Patterns
             }
             else
             {
-                SpawnStage2_DiagonalGrowing();
+                SpawnStage2_DiagonalGrowing(offsetY: 3.0f);
             }
         }
 

@@ -336,13 +336,13 @@ namespace FallingDodger.Boss
 
             if (_state != BossState.Active) yield break;
 
-            // 2단계: 중앙 3방향 방사 사격
+            // 2단계: 중앙 3방향 방사 사격 (피드백 반영: 마름모 별이 플레이어를 완만하게 유도 추적)
             Vector3 centerPos = _centerLaserPort != null ? _centerLaserPort.position : transform.position;
             float[] centerAngles = { -22f, 0f, 22f };
             for (int i = 0; i < centerAngles.Length; i++)
             {
                 Vector2 dir = Quaternion.Euler(0f, 0f, centerAngles[i]) * Vector2.down;
-                SpawnProjectile(centerPos, dir, speed: 7.2f, sprite: _starBulletSprite != null ? _starBulletSprite : _energyBallSprite, scale: 1.5f, isRot: true);
+                SpawnHomingStarProjectile(centerPos, dir, speed: 5.6f, scale: 1.55f);
             }
 
             yield return new WaitForSeconds(0.45f);
@@ -369,13 +369,32 @@ namespace FallingDodger.Boss
 
             if (_state != BossState.Active) yield break;
 
-            // 4단계: 중앙 5방향 마무리 부채꼴 사격
+            // 4단계: 중앙 5방향 마무리 부채꼴 사격 (마름모 별 완만한 유도 추적)
             float[] finalAngles = { -32f, -16f, 0f, 16f, 32f };
             for (int i = 0; i < finalAngles.Length; i++)
             {
                 Vector2 dir = Quaternion.Euler(0f, 0f, finalAngles[i]) * Vector2.down;
-                SpawnProjectile(centerPos, dir, speed: 7.5f, sprite: _starBulletSprite != null ? _starBulletSprite : _energyBallSprite, scale: 1.55f, isRot: true);
+                SpawnHomingStarProjectile(centerPos, dir, speed: 5.8f, scale: 1.6f);
             }
+        }
+
+        private void SpawnHomingStarProjectile(Vector2 pos, Vector2 dir, float speed, float scale)
+        {
+            GameObject projObj = new GameObject("Boss_HomingStar");
+            projObj.transform.position = pos;
+            projObj.transform.localScale = Vector3.one * scale;
+
+            SpriteRenderer sr = projObj.AddComponent<SpriteRenderer>();
+            sr.sprite = _starBulletSprite != null ? _starBulletSprite : _energyBallSprite;
+            sr.sortingOrder = 7;
+            sr.color = new Color(1f, 0.9f, 0.35f, 0.95f); // 빛나는 황금빛 마름모 별
+
+            CircleCollider2D col = projObj.AddComponent<CircleCollider2D>();
+            col.isTrigger = true;
+            col.radius = 0.45f;
+
+            HomingStarProjectile homing = projObj.AddComponent<HomingStarProjectile>();
+            homing.Initialize(dir, speed, damage: 1);
         }
 
         private void SpawnProjectile(Vector2 pos, Vector2 dir, float speed, Sprite sprite, float scale, bool isRot)
@@ -440,5 +459,46 @@ namespace FallingDodger.Boss
         private float _speed;
         private void Start() => _speed = Random.Range(-120f, 120f);
         private void Update() => transform.Rotate(Vector3.forward, _speed * Time.deltaTime);
+    }
+
+    /// <summary>
+    /// [1단계 보스 시그니처] 플레이어를 완만하게 유도 추적하는 마름모 별 탄막
+    /// (너무 빠르지 않은 회전율(1.6f)로 곡선을 그리며 유도되어 실력으로 회피 가능한 궤적 제공)
+    /// </summary>
+    public class HomingStarProjectile : FallingDodger.Obstacles.ObstacleBase
+    {
+        [SerializeField] private float _turnRate = 1.6f; // 완만한 유도 회전율 (너무 빠르지 않게)
+        [SerializeField] private float _trackingDuration = 2.4f; // 2.4초간 유도 후 직선 비행
+
+        private Transform _playerTransform;
+        private float _elapsed = 0f;
+
+        protected virtual void Start()
+        {
+            var player = FindAnyObjectByType<FallingDodger.Player.PlayerController>();
+            if (player != null)
+            {
+                _playerTransform = player.transform;
+            }
+        }
+
+        protected override void Update()
+        {
+            if (!_isActive) return;
+
+            _elapsed += Time.deltaTime;
+
+            // 2.4초간 플레이어 위치를 향해 부드럽게 유도 궤적 형성
+            if (_elapsed < _trackingDuration && _playerTransform != null)
+            {
+                Vector2 toPlayer = ((Vector2)_playerTransform.position - (Vector2)transform.position).normalized;
+                _direction = Vector2.Lerp(_direction, toPlayer, _turnRate * Time.deltaTime).normalized;
+            }
+
+            transform.Translate(_direction * (_speed * Time.deltaTime), Space.World);
+            transform.Rotate(Vector3.forward, 140f * Time.deltaTime);
+
+            CheckScreenBounds();
+        }
     }
 }

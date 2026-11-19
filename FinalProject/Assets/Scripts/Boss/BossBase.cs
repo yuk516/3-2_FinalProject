@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using FallingDodger.Player;
 using FallingDodger.Utils;
 
 namespace FallingDodger.Boss
@@ -72,7 +73,8 @@ namespace FallingDodger.Boss
             if (player != null)
             {
                 player.IsInputLocked = true;
-                player.SnapToBaseline();
+                // 보스전 7.5 줌아웃 화각에 맞춰 플레이어 기준선을 화면 하단 바닥(-5.3f)으로 부드럽게 재배치
+                player.SetTargetBaselineY(-5.3f);
             }
 
             bool cinematicDone = false;
@@ -148,6 +150,9 @@ namespace FallingDodger.Boss
             }
 
             _state = BossState.Defeated;
+            PlayerController player = FindAnyObjectByType<PlayerController>();
+            if (player != null) player.ResetBaseline();
+
             OnBossDefeated?.Invoke();
 
             // 파괴 완료 후 오브젝트 제거
@@ -156,6 +161,9 @@ namespace FallingDodger.Boss
 
         public virtual void StopBoss()
         {
+            PlayerController player = FindAnyObjectByType<PlayerController>();
+            if (player != null) player.ResetBaseline();
+
             StopAllCoroutines();
             if (gameObject != null) Destroy(gameObject);
         }

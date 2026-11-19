@@ -608,6 +608,7 @@ namespace FallingDodger.Core
             if (_playerController != null)
             {
                 _playerController.IsInputLocked = false;
+                _playerController.ResetBaseline();
                 _playerController.SnapToBaseline();
             }
         }
