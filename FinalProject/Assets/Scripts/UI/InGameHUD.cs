@@ -61,9 +61,10 @@ namespace FallingDodger.UI
         private GUIStyle _fillStyle;
         private bool _isInitialized = false;
 
-        // 옵션 설정용 볼륨 캐시
-        private float _bgmVolume = 1.0f;
-        private float _sfxVolume = 1.0f;
+        // 옵션 설정용 볼륨 캐시 (마스터, BGM, SFX 세분화)
+        private float _masterVolume = 1.0f;
+        private float _bgmVolume = 0.7f;
+        private float _sfxVolume = 0.85f;
 
         // 인게임 하단 라디오 무전 통신 시스템 (게임 화면 방해 없는 1줄 미니 알림)
         private string _radioSpeaker = "";
@@ -75,6 +76,13 @@ namespace FallingDodger.UI
         {
             _gameManager = GameManager.Instance;
             _playerStats = FindAnyObjectByType<PlayerStats>();
+
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                _masterVolume = FallingDodger.Audio.AudioManager.Instance.MasterVolume;
+                _bgmVolume = FallingDodger.Audio.AudioManager.Instance.BGMVolume;
+                _sfxVolume = FallingDodger.Audio.AudioManager.Instance.SFXVolume;
+            }
 
             LoadKenneyTextures();
         }
@@ -775,7 +783,16 @@ namespace FallingDodger.UI
                 {
                     if (canAfford && UpgradeManager.Instance != null)
                     {
-                        UpgradeManager.Instance.TryUpgrade(type, _gameManager);
+                        if (UpgradeManager.Instance.TryUpgrade(type, _gameManager))
+                        {
+                            if (FallingDodger.Audio.AudioManager.Instance != null)
+                                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.UIUpgradeSuccess);
+                        }
+                    }
+                    else
+                    {
+                        if (FallingDodger.Audio.AudioManager.Instance != null)
+                            FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.UIUpgradeError);
                     }
                 }
             }
@@ -900,10 +917,10 @@ namespace FallingDodger.UI
         #region 4. [신규 구현] 옵션 화면 (Options Window)
         private void RenderOptionsWindow()
         {
-            Rect rect = new Rect(340, 80, 600, 540);
+            Rect rect = new Rect(340, 45, 600, 630);
             DrawKenneyWindow(rect, "GAME OPTIONS", new Color(0.25f, 0.75f, 0.45f));
 
-            GUILayout.BeginArea(new Rect(rect.x + 40, rect.y + 60, rect.width - 80, rect.height - 80));
+            GUILayout.BeginArea(new Rect(rect.x + 40, rect.y + 55, rect.width - 80, rect.height - 70));
 
             // 해상도 안내
             GUIStyle infoHeader = new GUIStyle(GUI.skin.label)
@@ -921,33 +938,74 @@ namespace FallingDodger.UI
             };
             SetTextColor(infoBody, new Color(0.18f, 0.18f, 0.18f)); // 짙은 먹색 볼드
             GUILayout.Label("• 목표 해상도: 1280 x 720 (16:9 가로 고정 비율)\n• 창 모드 / 전체 화면에서도 가상 매트릭스로 비율이 유지됩니다.", infoBody);
-            GUILayout.Space(16);
-
-            // BGM 볼륨
-            GUILayout.Label($"BGM 볼륨 : {Mathf.RoundToInt(_bgmVolume * 100)}%", infoHeader);
-            _bgmVolume = GUILayout.HorizontalSlider(_bgmVolume, 0f, 1f);
             GUILayout.Space(12);
 
-            // SFX 볼륨
-            GUILayout.Label($"SFX 효과음 : {Mathf.RoundToInt(_sfxVolume * 100)}%", infoHeader);
-            _sfxVolume = GUILayout.HorizontalSlider(_sfxVolume, 0f, 1f);
-            GUILayout.Space(16);
+            // 1. 전체 마스터 볼륨 (Master Volume)
+            GUILayout.Label($"전체 음량 (Master) : {Mathf.RoundToInt(_masterVolume * 100)}%", infoHeader);
+            float newMaster = GUILayout.HorizontalSlider(_masterVolume, 0f, 1f);
+            if (Mathf.Abs(newMaster - _masterVolume) > 0.005f)
+            {
+                _masterVolume = newMaster;
+                if (FallingDodger.Audio.AudioManager.Instance != null)
+                    FallingDodger.Audio.AudioManager.Instance.SetMasterVolume(_masterVolume);
+            }
+            GUILayout.Space(8);
+
+            // 2. 배경음악 볼륨 (BGM Volume)
+            GUILayout.Label($"배경음악 (BGM) : {Mathf.RoundToInt(_bgmVolume * 100)}%", infoHeader);
+            float newBgm = GUILayout.HorizontalSlider(_bgmVolume, 0f, 1f);
+            if (Mathf.Abs(newBgm - _bgmVolume) > 0.005f)
+            {
+                _bgmVolume = newBgm;
+                if (FallingDodger.Audio.AudioManager.Instance != null)
+                    FallingDodger.Audio.AudioManager.Instance.SetBGMVolume(_bgmVolume);
+            }
+            GUILayout.Space(8);
+
+            // 3. 효과음 볼륨 (SFX Volume)
+            GUILayout.Label($"효과음 (SFX) : {Mathf.RoundToInt(_sfxVolume * 100)}%", infoHeader);
+            float newSfx = GUILayout.HorizontalSlider(_sfxVolume, 0f, 1f);
+            if (Mathf.Abs(newSfx - _sfxVolume) > 0.005f)
+            {
+                _sfxVolume = newSfx;
+                if (FallingDodger.Audio.AudioManager.Instance != null)
+                    FallingDodger.Audio.AudioManager.Instance.SetSFXVolume(_sfxVolume);
+            }
+            GUILayout.Space(12);
+
+            // 음원 및 에셋 라이선스 크레딧 표기 (CC-BY 4.0 및 CC0 저작권 준수)
+            GUIStyle creditHeader = new GUIStyle(GUI.skin.label)
+            {
+                fontStyle = FontStyle.Bold,
+                fontSize = 13
+            };
+            SetTextColor(creditHeader, new Color(0.12f, 0.35f, 0.65f));
+            GUILayout.Label("라이선스 및 크레딧 (Credits & License)", creditHeader);
+
+            GUIStyle creditBody = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Normal
+            };
+            SetTextColor(creditBody, new Color(0.2f, 0.2f, 0.25f));
+            GUILayout.Label("• BGM: \"Mesmerizing Galaxy Loop\" Kevin MacLeod (incompetech.com)\n  Licensed under Creative Commons: By Attribution 4.0 License\n• SFX & Sprites: Kenney (kenney.nl) - CC0 1.0 Universal", creditBody);
+            GUILayout.Space(12);
 
             // 조작키 안내
             GUILayout.Label("조작 방법 (Key Controls)", infoHeader);
-            GUILayout.Label("• 좌우 이동: A / D 키 또는 ← / → 방향키\n• 일시정지 / 메뉴 뒤로가기: ESC 키\n• 스테이지 클리어 조건: 30초 동안 탄막을 피해 생존", infoBody);
-            GUILayout.Space(16);
+            GUILayout.Label("• 좌우 이동: A / D 키 또는 ← / → 방향키 | 메뉴: ESC 키", infoBody);
+            GUILayout.Space(12);
 
             // [개발 편의] 저장 데이터 초기화 버튼
             GUI.color = new Color(1f, 0.4f, 0.4f);
-            if (GUILayout.Button("저장 데이터 초기화 (Reset Save Data)", _redBtnStyle, GUILayout.Height(38)))
+            if (GUILayout.Button("저장 데이터 초기화 (Reset Save Data)", _redBtnStyle, GUILayout.Height(34)))
             {
                 _gameManager.ResetAllGameData();
             }
             GUI.color = Color.white;
-            GUILayout.Space(16);
+            GUILayout.Space(10);
 
-            if (GUILayout.Button("BACK TO TITLE", _greyBtnStyle, GUILayout.Height(46)))
+            if (GUILayout.Button("BACK TO TITLE", _greyBtnStyle, GUILayout.Height(42)))
             {
                 _gameManager.GoToTitle();
             }
@@ -1547,6 +1605,11 @@ namespace FallingDodger.UI
             _radioSpeaker = speaker;
             _radioMessage = message;
             _radioTimer = duration;
+
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.RadioBeep, 0.7f);
+            }
         }
 
         private void DrawBottomRadioBar(float alpha)

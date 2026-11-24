@@ -68,6 +68,12 @@ namespace FallingDodger.Boss
 
             transform.position = _battlePosition;
 
+            // 보스 경보 사이렌 효과음 재생
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.BossWarning);
+            }
+
             // 2단계: 카메라 시네마틱 연출 (상단 보스 클로즈업 -> 전장 줌아웃 & 상단 보스/하단 플레이어 대치 구도)
             PlayerController player = FindAnyObjectByType<PlayerController>();
             if (player != null)
@@ -135,6 +141,12 @@ namespace FallingDodger.Boss
             if (CameraShake.Instance != null)
             {
                 CameraShake.Instance.Shake(2.0f, 0.4f);
+            }
+
+            // 보스 초대형 자멸 폭발음
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.BossExplosion);
             }
 
             // 보스 몸체 스프라이트 붉은색/하얀색 격렬한 깜빡임

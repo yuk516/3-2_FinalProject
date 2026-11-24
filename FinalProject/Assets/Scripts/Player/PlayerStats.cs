@@ -124,7 +124,18 @@ namespace FallingDodger.Player
             if (_currentShield > 0)
             {
                 _currentShield -= damage;
-                if (_currentShield < 0) _currentShield = 0;
+                if (_currentShield <= 0)
+                {
+                    _currentShield = 0;
+                    if (FallingDodger.Audio.AudioManager.Instance != null)
+                        FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerShieldBreak);
+                }
+                else
+                {
+                    if (FallingDodger.Audio.AudioManager.Instance != null)
+                        FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerShieldHit);
+                }
+
                 OnShieldChanged?.Invoke(_currentShield, _maxShield);
                 OnPlayerDamaged?.Invoke();
                 StartCoroutine(InvincibilityRoutine());
@@ -141,10 +152,18 @@ namespace FallingDodger.Player
 
             if (_currentHealth <= 0)
             {
+                if (FallingDodger.Audio.AudioManager.Instance != null)
+                {
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerExplosion);
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.GameOver);
+                }
                 Die();
             }
             else
             {
+                if (FallingDodger.Audio.AudioManager.Instance != null)
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerHit);
+
                 StartCoroutine(InvincibilityRoutine());
             }
 

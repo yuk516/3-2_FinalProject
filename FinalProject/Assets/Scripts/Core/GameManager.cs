@@ -92,6 +92,13 @@ namespace FallingDodger.Core
             // [기획서 반영] 1280 x 720 고정 해상도 강제
             Screen.SetResolution((int)DESIGN_WIDTH, (int)DESIGN_HEIGHT, FullScreenMode.Windowed);
 
+            // 오디오 매니저 자동 생성 보장
+            if (FallingDodger.Audio.AudioManager.Instance == null)
+            {
+                GameObject audioObj = new GameObject("AudioManager");
+                audioObj.AddComponent<FallingDodger.Audio.AudioManager>();
+            }
+
             // 골드 데이터 로드
             _currentGold = PlayerPrefs.GetInt("Player_Gold", 0);
         }
@@ -100,6 +107,12 @@ namespace FallingDodger.Core
         {
             InitializeReferences();
             GoToTitle();
+
+            // 통합 BGM 자동 재생 (Mesmerizing Galaxy Loop)
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.PlayMainBGM();
+            }
         }
 
         private void InitializeReferences()
@@ -377,6 +390,12 @@ namespace FallingDodger.Core
 
             PlayerPrefs.SetInt("Player_Gold", _currentGold);
             PlayerPrefs.Save();
+
+            // 보너스 및 대량 골드 획득 시 맑은 골드 획득음 재생
+            if (amount > 1 && FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.GoldPickup);
+            }
 
             OnGoldChanged?.Invoke(_currentGold);
         }
