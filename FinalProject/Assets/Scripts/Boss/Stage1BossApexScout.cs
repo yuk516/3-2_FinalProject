@@ -151,10 +151,10 @@ namespace FallingDodger.Boss
         #region 공격 패턴 구현
 
         /// <summary>
-        /// 패턴 1: 소행성 파편 부채꼴 2연속 방사 x 2세트 (총 20개 탄막 폭격)
-        /// 1세트: 5발 부채꼴 -> 0.22초 후 엇갈린 5발 부채꼴
+        /// 패턴 1: 소행성 파편 부채꼴 2연속 방사 x 2세트 (3배 증강: 총 60발)
+        /// 1세트: 15발 부채꼴 -> 0.28초 후 엇갈린 15발 부채꼴
         /// 0.65초 후
-        /// 2세트: 5발 부채꼴 -> 0.22초 후 엇갈린 5발 부채꼴
+        /// 2세트: 15발 부채꼴 -> 0.28초 후 엇갈린 15발 부채꼴
         /// </summary>
         private IEnumerator Pattern1_AsteroidBurst()
         {
@@ -162,15 +162,15 @@ namespace FallingDodger.Boss
             {
                 if (_state != BossState.Active) break;
 
-                // 1차 부채꼴 5발 (-34도 ~ +34도)
-                FireAsteroidFan(5, -34f, 34f, speed: 6.2f, scale: 1.35f);
+                // 1차 부채꼴 15발 (-56도 ~ +56도, 3배 증강)
+                FireAsteroidFan(15, -56f, 56f, speed: 6.2f, scale: 1.3f);
 
-                yield return new WaitForSeconds(0.22f);
+                yield return new WaitForSeconds(0.28f);
 
                 if (_state != BossState.Active) break;
 
-                // 2차 부채꼴 5발 (약간 엇갈린 각도 -40도 ~ +40도)
-                FireAsteroidFan(5, -40f, 40f, speed: 6.8f, scale: 1.45f);
+                // 2차 부채꼴 15발 (엇갈린 각도 -62도 ~ +62도, 3배 증강)
+                FireAsteroidFan(15, -62f, 62f, speed: 6.8f, scale: 1.35f);
 
                 // 세트 사이 텀 (첫 번째 세트 끝난 후 두 번째 세트 진입 전)
                 if (set == 0)
@@ -250,14 +250,24 @@ namespace FallingDodger.Boss
                     warnRenderer.color = new Color(1f, 0.12f, 0.12f, alpha);
                 }
 
-                // 집속 중반(0.4초 시점) 보스 날개 포탑에서 견제용 별/에너지 구체 2발 사격 (패턴 결합)
+                // 집속 중반(0.4초 시점) 보스 날개 포탑에서 견제용 에너지 구체 3배 증강 (좌3 + 우3 = 6발)
                 if (!firedFlankStars && elapsed >= 0.4f)
                 {
                     firedFlankStars = true;
-                    if (_leftCannon != null)
-                        SpawnProjectile(_leftCannon.position, new Vector2(0.3f, -1f).normalized, 6.2f, _energyBallSprite, 1.45f, false);
-                    if (_rightCannon != null)
-                        SpawnProjectile(_rightCannon.position, new Vector2(-0.3f, -1f).normalized, 6.2f, _energyBallSprite, 1.45f, false);
+                    float[] spreadOffsets = { -14f, 0f, 14f };
+                    foreach (float deg in spreadOffsets)
+                    {
+                        if (_leftCannon != null)
+                        {
+                            Vector2 dirL = Quaternion.Euler(0f, 0f, deg) * new Vector2(0.3f, -1f).normalized;
+                            SpawnProjectile(_leftCannon.position, dirL, 6.2f, _energyBallSprite, 1.35f, false);
+                        }
+                        if (_rightCannon != null)
+                        {
+                            Vector2 dirR = Quaternion.Euler(0f, 0f, deg) * new Vector2(-0.3f, -1f).normalized;
+                            SpawnProjectile(_rightCannon.position, dirR, 6.2f, _energyBallSprite, 1.35f, false);
+                        }
+                    }
                 }
 
                 yield return null;
@@ -316,27 +326,31 @@ namespace FallingDodger.Boss
         /// </summary>
         private IEnumerator Pattern3_FlankEnergyVolley()
         {
-            // 1단계: 좌우 양현 동시 사선 교차 사격 (3연발)
+            // 1단계: 좌우 양현 동시 사선 교차 사격 (3연발 x 각 포탑 3갈래 = 18발, 비타겟팅 3배 증강)
+            float[] tripleOffsets = { -12f, 0f, 12f };
             for (int i = 0; i < 3; i++)
             {
-                if (_leftCannon != null)
+                foreach (float deg in tripleOffsets)
                 {
-                    Vector2 leftDir = new Vector2(0.38f + (i * 0.08f), -1f).normalized;
-                    SpawnProjectile(_leftCannon.position, leftDir, speed: 6.8f, sprite: _energyBallSprite, scale: 1.45f, isRot: false);
+                    if (_leftCannon != null)
+                    {
+                        Vector2 leftDir = Quaternion.Euler(0f, 0f, deg) * new Vector2(0.38f + (i * 0.08f), -1f).normalized;
+                        SpawnProjectile(_leftCannon.position, leftDir, speed: 6.8f, sprite: _energyBallSprite, scale: 1.35f, isRot: false);
+                    }
+                    if (_rightCannon != null)
+                    {
+                        Vector2 rightDir = Quaternion.Euler(0f, 0f, deg) * new Vector2(-0.38f - (i * 0.08f), -1f).normalized;
+                        SpawnProjectile(_rightCannon.position, rightDir, speed: 6.8f, sprite: _energyBallSprite, scale: 1.35f, isRot: false);
+                    }
                 }
-                if (_rightCannon != null)
-                {
-                    Vector2 rightDir = new Vector2(-0.38f - (i * 0.08f), -1f).normalized;
-                    SpawnProjectile(_rightCannon.position, rightDir, speed: 6.8f, sprite: _energyBallSprite, scale: 1.45f, isRot: false);
-                }
-                yield return new WaitForSeconds(0.2f);
+                yield return new WaitForSeconds(0.22f);
             }
 
             yield return new WaitForSeconds(0.35f);
 
             if (_state != BossState.Active) yield break;
 
-            // 2단계: 중앙 3방향 방사 사격 (피드백 반영: 마름모 별이 플레이어를 완만하게 유도 추적)
+            // 2단계: 중앙 3방향 방사 사격 (타겟팅 유도탄 -> 기존 3발 유지)
             Vector3 centerPos = _centerLaserPort != null ? _centerLaserPort.position : transform.position;
             float[] centerAngles = { -22f, 0f, 22f };
             for (int i = 0; i < centerAngles.Length; i++)
@@ -349,20 +363,23 @@ namespace FallingDodger.Boss
 
             if (_state != BossState.Active) yield break;
 
-            // 3단계: 좌우 양현 2차 광각 교차 사격 (3연발)
+            // 3단계: 좌우 양현 2차 광각 교차 사격 (3연발 x 각 포탑 3갈래 = 18발, 비타겟팅 3배 증강)
             for (int i = 0; i < 3; i++)
             {
-                if (_leftCannon != null)
+                foreach (float deg in tripleOffsets)
                 {
-                    Vector2 leftDir = new Vector2(0.25f + (i * 0.12f), -1f).normalized;
-                    SpawnProjectile(_leftCannon.position, leftDir, speed: 7.0f, sprite: _energyBallSprite, scale: 1.4f, isRot: false);
+                    if (_leftCannon != null)
+                    {
+                        Vector2 leftDir = Quaternion.Euler(0f, 0f, deg) * new Vector2(0.25f + (i * 0.12f), -1f).normalized;
+                        SpawnProjectile(_leftCannon.position, leftDir, speed: 7.0f, sprite: _energyBallSprite, scale: 1.35f, isRot: false);
+                    }
+                    if (_rightCannon != null)
+                    {
+                        Vector2 rightDir = Quaternion.Euler(0f, 0f, deg) * new Vector2(-0.25f - (i * 0.12f), -1f).normalized;
+                        SpawnProjectile(_rightCannon.position, rightDir, speed: 7.0f, sprite: _energyBallSprite, scale: 1.35f, isRot: false);
+                    }
                 }
-                if (_rightCannon != null)
-                {
-                    Vector2 rightDir = new Vector2(-0.25f - (i * 0.12f), -1f).normalized;
-                    SpawnProjectile(_rightCannon.position, rightDir, speed: 7.0f, sprite: _energyBallSprite, scale: 1.4f, isRot: false);
-                }
-                yield return new WaitForSeconds(0.18f);
+                yield return new WaitForSeconds(0.2f);
             }
 
             yield return new WaitForSeconds(0.3f);

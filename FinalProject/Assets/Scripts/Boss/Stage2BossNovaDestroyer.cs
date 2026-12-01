@@ -163,55 +163,59 @@ namespace FallingDodger.Boss
         #region 공격 패턴 구현
 
         /// <summary>
-        /// 패턴 1: 4중 사선 교차 레이저 폭풍 (2배 탄막 증강: 총 40발)
-        /// 1) 외측 2개 포탑에서 대각선 광각 교차 레이저 6쌍 연속 사격 (12발)
-        /// 2) 내측 2개 포탑에서 협각 교차 레이저 6쌍 연속 사격 (12발)
-        /// 3) 4개 포탑 동시 1차 일제 방사 (4발) -> 0.22초 후 엇갈린 2차 일제 방사 (4발) (8발)
-        /// 4) 외측/내측 포탑 4쌍 X자 교차 마무리 폭격 (8발)
+        /// 패턴 1: 4중 사선 교차 레이저 폭풍 (3배 탄막 증강: 총 120발)
         /// </summary>
         private IEnumerator Pattern1_CrossfireLaserStorm()
         {
-            // 1단계: 외측 포탑 광각 교차 사격 (6연속 쌍발 = 12발)
+            float[] tripleSpread = { -11f, 0f, 11f };
+
+            // 1단계: 외측 포탑 광각 교차 사격 (6연속 x 각 포탑 3갈래 = 36발)
             for (int i = 0; i < 6; i++)
             {
                 if (_state != BossState.Active) yield break;
 
-                Vector2 leftDir = new Vector2(0.46f, -1f).normalized;
-                Vector2 rightDir = new Vector2(-0.46f, -1f).normalized;
+                Vector2 baseLeft = new Vector2(0.46f, -1f).normalized;
+                Vector2 baseRight = new Vector2(-0.46f, -1f).normalized;
 
-                if (_outerLeftCannon != null)
-                    SpawnProjectile(_outerLeftCannon.position, leftDir, speed: 7.8f, sprite: _laserBoltSprite, scale: 1.4f, isRot: false);
-                if (_outerRightCannon != null)
-                    SpawnProjectile(_outerRightCannon.position, rightDir, speed: 7.8f, sprite: _laserBoltSprite, scale: 1.4f, isRot: false);
+                foreach (float deg in tripleSpread)
+                {
+                    if (_outerLeftCannon != null)
+                        SpawnProjectile(_outerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * baseLeft, speed: 7.8f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
+                    if (_outerRightCannon != null)
+                        SpawnProjectile(_outerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * baseRight, speed: 7.8f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
+                }
 
-                yield return new WaitForSeconds(0.14f);
+                yield return new WaitForSeconds(0.15f);
             }
 
             yield return new WaitForSeconds(0.28f);
 
             if (_state != BossState.Active) yield break;
 
-            // 2단계: 내측 포탑 협각 교차 사격 (6연속 쌍발 = 12발)
+            // 2단계: 내측 포탑 협각 교차 사격 (6연속 x 각 포탑 3갈래 = 36발)
             for (int i = 0; i < 6; i++)
             {
                 if (_state != BossState.Active) yield break;
 
-                Vector2 leftDir = new Vector2(0.22f, -1f).normalized;
-                Vector2 rightDir = new Vector2(-0.22f, -1f).normalized;
+                Vector2 baseLeft = new Vector2(0.22f, -1f).normalized;
+                Vector2 baseRight = new Vector2(-0.22f, -1f).normalized;
 
-                if (_innerLeftCannon != null)
-                    SpawnProjectile(_innerLeftCannon.position, leftDir, speed: 8.0f, sprite: _laserBoltSprite, scale: 1.4f, isRot: false);
-                if (_innerRightCannon != null)
-                    SpawnProjectile(_innerRightCannon.position, rightDir, speed: 8.0f, sprite: _laserBoltSprite, scale: 1.4f, isRot: false);
+                foreach (float deg in tripleSpread)
+                {
+                    if (_innerLeftCannon != null)
+                        SpawnProjectile(_innerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * baseLeft, speed: 8.0f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
+                    if (_innerRightCannon != null)
+                        SpawnProjectile(_innerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * baseRight, speed: 8.0f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
+                }
 
-                yield return new WaitForSeconds(0.14f);
+                yield return new WaitForSeconds(0.15f);
             }
 
             yield return new WaitForSeconds(0.25f);
 
             if (_state != BossState.Active) yield break;
 
-            // 3단계: 4개 포탑 동시 1차/2차 연속 일제 방사 (총 8발)
+            // 3단계: 4개 포탑 동시 1차/2차 연속 일제 방사 (각 포탑 3갈래 x 2회 = 24발)
             Transform[] cannons = { _outerLeftCannon, _innerLeftCannon, _innerRightCannon, _outerRightCannon };
             float[] volleyAngles1 = { -32f, -12f, 12f, 32f };
             float[] volleyAngles2 = { -22f, -6f, 6f, 22f };
@@ -220,12 +224,15 @@ namespace FallingDodger.Boss
             {
                 if (cannons[i] != null)
                 {
-                    Vector2 dir = Quaternion.Euler(0f, 0f, volleyAngles1[i]) * Vector2.down;
-                    SpawnProjectile(cannons[i].position, dir, speed: 8.2f, sprite: _starBulletSprite, scale: 1.5f, isRot: true);
+                    foreach (float deg in tripleSpread)
+                    {
+                        Vector2 dir = Quaternion.Euler(0f, 0f, volleyAngles1[i] + deg * 0.7f) * Vector2.down;
+                        SpawnProjectile(cannons[i].position, dir, speed: 8.2f, sprite: _starBulletSprite, scale: 1.35f, isRot: true);
+                    }
                 }
             }
 
-            yield return new WaitForSeconds(0.22f);
+            yield return new WaitForSeconds(0.24f);
 
             if (_state != BossState.Active) yield break;
 
@@ -233,8 +240,11 @@ namespace FallingDodger.Boss
             {
                 if (cannons[i] != null)
                 {
-                    Vector2 dir = Quaternion.Euler(0f, 0f, volleyAngles2[i]) * Vector2.down;
-                    SpawnProjectile(cannons[i].position, dir, speed: 8.5f, sprite: _starBulletSprite, scale: 1.5f, isRot: true);
+                    foreach (float deg in tripleSpread)
+                    {
+                        Vector2 dir = Quaternion.Euler(0f, 0f, volleyAngles2[i] + deg * 0.7f) * Vector2.down;
+                        SpawnProjectile(cannons[i].position, dir, speed: 8.5f, sprite: _starBulletSprite, scale: 1.35f, isRot: true);
+                    }
                 }
             }
 
@@ -242,18 +252,23 @@ namespace FallingDodger.Boss
 
             if (_state != BossState.Active) yield break;
 
-            // 4단계: 마무리 4쌍 X자 교차 폭격 (8발)
+            // 4단계: 마무리 4쌍 X자 교차 폭격 (각 포탑 3갈래 = 24발)
             for (int i = 0; i < 4; i++)
             {
                 if (_state != BossState.Active) yield break;
 
                 float offsetX = 0.35f + (i * 0.08f);
-                if (_outerLeftCannon != null)
-                    SpawnProjectile(_outerLeftCannon.position, new Vector2(offsetX, -1f).normalized, 7.8f, _laserBoltSprite, 1.4f, false);
-                if (_outerRightCannon != null)
-                    SpawnProjectile(_outerRightCannon.position, new Vector2(-offsetX, -1f).normalized, 7.8f, _laserBoltSprite, 1.4f, false);
+                Vector2 baseL = new Vector2(offsetX, -1f).normalized;
+                Vector2 baseR = new Vector2(-offsetX, -1f).normalized;
+                foreach (float deg in tripleSpread)
+                {
+                    if (_outerLeftCannon != null)
+                        SpawnProjectile(_outerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * baseL, 7.8f, _laserBoltSprite, 1.3f, false);
+                    if (_outerRightCannon != null)
+                        SpawnProjectile(_outerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * baseR, 7.8f, _laserBoltSprite, 1.3f, false);
+                }
 
-                yield return new WaitForSeconds(0.12f);
+                yield return new WaitForSeconds(0.14f);
             }
         }
 
@@ -293,41 +308,47 @@ namespace FallingDodger.Boss
                 CameraShake.Instance.Shake(duration: 0.9f, magnitude: 0.22f);
             }
 
-            // 구체들이 하강하는 동안 4개 포탑에서 외곽 및 중앙 견제 사격 (총 16발)
+            // 구체(반월 모양 2발)는 유지하고, 견제탄만 3배 증강 (총 48발)
             yield return new WaitForSeconds(0.35f);
+            float[] tripleSpread = { -11f, 0f, 11f };
 
             for (int i = 0; i < 4; i++)
             {
                 if (_state != BossState.Active) yield break;
 
-                // 좌측 외곽 견제 (4발)
+                // 좌측 외곽 견제 (4회 x 3갈래 = 12발)
                 if (_outerLeftCannon != null)
                 {
                     Vector2 leftFlank = new Vector2(-0.25f - (i * 0.08f), -1f).normalized;
-                    SpawnProjectile(_outerLeftCannon.position, leftFlank, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.35f, isRot: false);
+                    foreach (float deg in tripleSpread)
+                        SpawnProjectile(_outerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * leftFlank, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
                 }
-                // 우측 외곽 견제 (4발)
+                // 우측 외곽 견제 (4회 x 3갈래 = 12발)
                 if (_outerRightCannon != null)
                 {
                     Vector2 rightFlank = new Vector2(0.25f + (i * 0.08f), -1f).normalized;
-                    SpawnProjectile(_outerRightCannon.position, rightFlank, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.35f, isRot: false);
+                    foreach (float deg in tripleSpread)
+                        SpawnProjectile(_outerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * rightFlank, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
                 }
-                yield return new WaitForSeconds(0.16f);
+                yield return new WaitForSeconds(0.18f);
             }
 
             yield return new WaitForSeconds(0.18f);
 
-            // 중앙 틈새를 가로지르는 내측 포탑 2차 지원 사격 (총 8발)
+            // 중앙 틈새를 가로지르는 내측 포탑 2차 지원 사격 (4회 x 6발 = 24발)
             for (int i = 0; i < 4; i++)
             {
                 if (_state != BossState.Active) yield break;
 
-                if (_innerLeftCannon != null)
-                    SpawnProjectile(_innerLeftCannon.position, new Vector2(0.15f, -1f).normalized, speed: 7.5f, sprite: _starBulletSprite, scale: 1.4f, isRot: true);
-                if (_innerRightCannon != null)
-                    SpawnProjectile(_innerRightCannon.position, new Vector2(-0.15f, -1f).normalized, speed: 7.5f, sprite: _starBulletSprite, scale: 1.4f, isRot: true);
+                foreach (float deg in tripleSpread)
+                {
+                    if (_innerLeftCannon != null)
+                        SpawnProjectile(_innerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(0.15f, -1f).normalized, speed: 7.5f, sprite: _starBulletSprite, scale: 1.3f, isRot: true);
+                    if (_innerRightCannon != null)
+                        SpawnProjectile(_innerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(-0.15f, -1f).normalized, speed: 7.5f, sprite: _starBulletSprite, scale: 1.3f, isRot: true);
+                }
 
-                yield return new WaitForSeconds(0.15f);
+                yield return new WaitForSeconds(0.16f);
             }
         }
 
@@ -369,27 +390,31 @@ namespace FallingDodger.Boss
 
             if (_state != BossState.Active) yield break;
 
-            // 2단계: 중앙 코어 2중 성단 방사포 사격 (1차 6발 + 2차 5발 = 11발)
+            // 2단계: 중앙 코어 2중 성단 방사포 사격 (비타겟팅 3배 증강: 1차 18발 + 2차 15발 = 33발)
             Vector3 corePos = _centerCore != null ? _centerCore.position : transform.position;
 
-            // 1차 링: 6방향
-            float[] ring1Angles = { -40f, -24f, -8f, 8f, 24f, 40f };
-            for (int i = 0; i < ring1Angles.Length; i++)
+            // 1차 링: 18방향 (-65도 ~ +65도)
+            int ring1Count = 18;
+            for (int i = 0; i < ring1Count; i++)
             {
-                Vector2 dir = Quaternion.Euler(0f, 0f, ring1Angles[i]) * Vector2.down;
-                SpawnProjectile(corePos, dir, speed: 7.2f, sprite: _starBulletSprite, scale: 1.55f, isRot: true);
+                float t = (float)i / (ring1Count - 1);
+                float angle = Mathf.Lerp(-65f, 65f, t);
+                Vector2 dir = Quaternion.Euler(0f, 0f, angle) * Vector2.down;
+                SpawnProjectile(corePos, dir, speed: 7.2f, sprite: _starBulletSprite, scale: 1.35f, isRot: true);
             }
 
-            yield return new WaitForSeconds(0.18f);
+            yield return new WaitForSeconds(0.22f);
 
             if (_state != BossState.Active) yield break;
 
-            // 2차 링: 엇갈린 5방향
-            float[] ring2Angles = { -32f, -16f, 0f, 16f, 32f };
-            for (int i = 0; i < ring2Angles.Length; i++)
+            // 2차 링: 엇갈린 15방향 (-60도 ~ +60도)
+            int ring2Count = 15;
+            for (int i = 0; i < ring2Count; i++)
             {
-                Vector2 dir = Quaternion.Euler(0f, 0f, ring2Angles[i]) * Vector2.down;
-                SpawnProjectile(corePos, dir, speed: 7.7f, sprite: _starBulletSprite, scale: 1.6f, isRot: true);
+                float t = (float)i / (ring2Count - 1);
+                float angle = Mathf.Lerp(-60f, 60f, t);
+                Vector2 dir = Quaternion.Euler(0f, 0f, angle) * Vector2.down;
+                SpawnProjectile(corePos, dir, speed: 7.7f, sprite: _starBulletSprite, scale: 1.4f, isRot: true);
             }
         }
 

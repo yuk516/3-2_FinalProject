@@ -43,7 +43,7 @@ namespace FallingDodger.Hazards
 
             _collider = gameObject.AddComponent<BoxCollider2D>();
             _collider.isTrigger = true;
-            _collider.size = new Vector2(1.3f, 14.5f);
+            _collider.size = new Vector2(0.75f, 14.5f);
             _collider.enabled = false; // 경고 단계에서는 데미지 판정 없음
         }
 
@@ -58,21 +58,11 @@ namespace FallingDodger.Hazards
             if (_generatorSprite == null)
                 _generatorSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Parts/engine5.png")
                                    ?? LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Parts/turretBase_small.png");
-            if (_beamSprite == null)
-                _beamSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed02.png")
-                              ?? LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Parts/beamLong1.png");
-            if (_warningSprite == null)
-                _warningSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed14.png")
-                                 ?? _beamSprite;
 #endif
-            if (_beamSprite == null)
-            {
-                _beamSprite = CreateFallbackBeamSprite();
-            }
-            if (_warningSprite == null)
-            {
-                _warningSprite = _beamSprite;
-            }
+            // 주의: Kenney laserRed02.png는 9x37px로 매우 작아 스케일링 시 얇고 짧아 화면에 잘 보이지 않음.
+            // 전장 최상단~최하단을 꽉 채우는 고시인성 풀스크린 레이저 격벽을 위해 전용 프로시저럴 네온 빔 텍스처(1x1 유닛) 사용.
+            _beamSprite = CreateFallbackBeamSprite();
+            _warningSprite = CreateFallbackWarningSprite();
         }
 
         private static Sprite LoadSpriteSafe(string path)
@@ -95,101 +85,132 @@ namespace FallingDodger.Hazards
 
         private static Sprite CreateFallbackBeamSprite()
         {
-            Texture2D tex = new Texture2D(32, 64);
-            Color[] colors = new Color[32 * 64];
-            for (int y = 0; y < 64; y++)
+            Texture2D tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+            Color[] colors = new Color[32 * 32];
+            for (int y = 0; y < 32; y++)
             {
                 for (int x = 0; x < 32; x++)
                 {
-                    float dist = Mathf.Abs(x - 16f) / 16f;
-                    colors[y * 32 + x] = dist < 0.35f ? Color.white : new Color(1f, 0.25f, 0.25f, 0.95f);
+                    float dist = Mathf.Abs(x - 15.5f) / 15.5f;
+                    float alpha = Mathf.Pow(1f - dist, 1.4f);
+                    colors[y * 32 + x] = dist < 0.35f
+                        ? new Color(1f, 1f, 1f, 1f)
+                        : new Color(1f, 0.25f, 0.35f, alpha);
                 }
             }
             tex.SetPixels(colors);
             tex.Apply();
-            return Sprite.Create(tex, new Rect(0, 0, 32, 64), new Vector2(0.5f, 0.5f), 32);
+            return Sprite.Create(tex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 32f);
+        }
+
+        private static Sprite CreateFallbackWarningSprite()
+        {
+            Texture2D tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+            Color[] colors = new Color[32 * 32];
+            for (int y = 0; y < 32; y++)
+            {
+                bool dash = (y % 8) < 5;
+                for (int x = 0; x < 32; x++)
+                {
+                    float dist = Mathf.Abs(x - 15.5f) / 15.5f;
+                    float alpha = 0f;
+                    if (dist < 0.25f) alpha = dash ? 1.0f : 0.35f;
+                    else if (dist < 0.9f) alpha = (1f - dist) * (dash ? 0.65f : 0.2f);
+                    colors[y * 32 + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+            tex.SetPixels(colors);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 32f);
         }
 
         private void BuildVisuals()
         {
-            // 1. 상/하단 전자기 방출 노드 (발전기 타워)
+            // 1. 상/하단 전자기 방출 노드 (시야 방해 없는 슬림 사이즈로 ±4.75 배치)
             _topNode = new GameObject("Top_Node");
             _topNode.transform.SetParent(transform, false);
-            _topNode.transform.localPosition = new Vector3(0f, 5.3f, 0f);
-            _topNode.transform.localScale = Vector3.one * 1.3f;
+            _topNode.transform.localPosition = new Vector3(0f, 4.75f, 0f);
+            _topNode.transform.localScale = Vector3.one * 0.95f;
             SpriteRenderer topSr = _topNode.AddComponent<SpriteRenderer>();
             topSr.sprite = _generatorSprite ?? _beamSprite;
-            topSr.sortingOrder = 9;
-            topSr.color = new Color(1f, 0.35f, 0.35f);
+            topSr.sortingOrder = 14;
+            topSr.color = new Color(1f, 0.85f, 0.2f);
 
             _bottomNode = new GameObject("Bottom_Node");
             _bottomNode.transform.SetParent(transform, false);
-            _bottomNode.transform.localPosition = new Vector3(0f, -5.3f, 0f);
-            _bottomNode.transform.localScale = new Vector3(1.3f, -1.3f, 1f);
+            _bottomNode.transform.localPosition = new Vector3(0f, -4.75f, 0f);
+            _bottomNode.transform.localScale = new Vector3(0.95f, -0.95f, 1f);
             SpriteRenderer btmSr = _bottomNode.AddComponent<SpriteRenderer>();
             btmSr.sprite = _generatorSprite ?? _beamSprite;
-            btmSr.sortingOrder = 9;
-            btmSr.color = new Color(1f, 0.35f, 0.35f);
+            btmSr.sortingOrder = 14;
+            btmSr.color = new Color(1f, 0.85f, 0.2f);
 
-            // 2. 사전 경고 점멸선 (Warning Line)
+            // 2. 사전 경고 점멸선 (시야를 가리지 않는 슬림한 네온 가이드선)
             _warningLineObj = new GameObject("Warning_Line");
             _warningLineObj.transform.SetParent(transform, false);
             _warningLineObj.transform.localPosition = Vector3.zero;
-            _warningLineObj.transform.localScale = new Vector3(0.45f, 14.5f, 1f);
+            _warningLineObj.transform.localScale = new Vector3(0.22f, 16.0f, 1f);
             SpriteRenderer warnSr = _warningLineObj.AddComponent<SpriteRenderer>();
             warnSr.sprite = _warningSprite;
-            warnSr.sortingOrder = 7;
-            warnSr.color = new Color(1f, 0.2f, 0.2f, 0.85f);
+            warnSr.sortingOrder = 12;
+            warnSr.color = new Color(1f, 0.9f, 0.15f, 0.5f);
 
-            // 3. 고압 레이저 외곽 네온 기둥 (Outer Active Beam)
+            // 3. 고압 레이저 외곽 네온 기둥 (날렵하고 선명한 고압 빔)
             _activeBeamObj = new GameObject("Active_Beam");
             _activeBeamObj.transform.SetParent(transform, false);
             _activeBeamObj.transform.localPosition = Vector3.zero;
-            _activeBeamObj.transform.localScale = new Vector3(1.5f, 14.5f, 1f);
+            _activeBeamObj.transform.localScale = new Vector3(0.75f, 16.0f, 1f);
             SpriteRenderer beamSr = _activeBeamObj.AddComponent<SpriteRenderer>();
             beamSr.sprite = _beamSprite;
-            beamSr.sortingOrder = 8;
-            beamSr.color = new Color(1f, 0.2f, 0.2f, 0.95f);
+            beamSr.sortingOrder = 13;
+            beamSr.color = new Color(1f, 0.15f, 0.35f, 0.92f);
             _activeBeamObj.SetActive(false);
 
-            // 4. 고압 레이저 중앙 고열 코어 (Inner Hot Core)
+            // 4. 고압 레이저 중앙 고열 코어
             _coreBeamObj = new GameObject("Core_Beam");
             _coreBeamObj.transform.SetParent(transform, false);
             _coreBeamObj.transform.localPosition = Vector3.zero;
-            _coreBeamObj.transform.localScale = new Vector3(0.55f, 14.5f, 1f);
+            _coreBeamObj.transform.localScale = new Vector3(0.26f, 16.0f, 1f);
             SpriteRenderer coreSr = _coreBeamObj.AddComponent<SpriteRenderer>();
             coreSr.sprite = _beamSprite;
-            coreSr.sortingOrder = 9;
-            coreSr.color = new Color(1f, 1f, 0.8f, 0.98f);
+            coreSr.sortingOrder = 14;
+            coreSr.color = new Color(1f, 1f, 0.85f, 0.98f);
             _coreBeamObj.SetActive(false);
         }
 
         private IEnumerator LaserSequenceRoutine()
         {
-            // [페이즈 1] 경고 점멸 (1.4초)
+            // [페이즈 1] 경고 점멸 (1.4초, 네온 노랑 <-> 빨강 깔끔한 점멸)
             SpriteRenderer warnSr = _warningLineObj.GetComponent<SpriteRenderer>();
             float warnElapsed = 0f;
+            bool toggle = false;
             while (warnElapsed < _warningDuration)
             {
+                toggle = !toggle;
                 if (warnSr != null)
                 {
-                    Color c = warnSr.color;
-                    c.a = c.a > 0.4f ? 0.15f : 0.95f;
-                    warnSr.color = c;
+                    warnSr.color = toggle
+                        ? new Color(1f, 0.95f, 0.15f, 0.55f)
+                        : new Color(1f, 0.15f, 0.1f, 0.25f);
                 }
                 yield return new WaitForSeconds(0.1f);
                 warnElapsed += 0.1f;
             }
 
-            // 경고선 종료 후 고압 레이저 격벽 가동
+            // 경고선 종료 후 고압 레이저 격벽 가동 + 효과음
             if (_warningLineObj != null) _warningLineObj.SetActive(false);
             if (_activeBeamObj != null) _activeBeamObj.SetActive(true);
             if (_coreBeamObj != null) _coreBeamObj.SetActive(true);
             if (_collider != null) _collider.enabled = true;
 
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.HazardPulse, 1.15f);
+            }
+
             if (CameraShake.Instance != null)
             {
-                CameraShake.Instance.Shake(0.06f, 0.1f);
+                CameraShake.Instance.Shake(0.08f, 0.14f);
             }
 
             // [페이즈 2] 고압 레이저 방출 유지 (2.0초) 및 맥동
@@ -197,8 +218,8 @@ namespace FallingDodger.Hazards
             while (activeElapsed < _activeDuration)
             {
                 activeElapsed += Time.deltaTime;
-                float pulse = 1.4f + 0.25f * Mathf.Sin(Time.time * 26f);
-                if (_activeBeamObj != null) _activeBeamObj.transform.localScale = new Vector3(pulse, 14.5f, 1f);
+                float pulse = 0.75f + 0.14f * Mathf.Sin(Time.time * 26f);
+                if (_activeBeamObj != null) _activeBeamObj.transform.localScale = new Vector3(pulse, 16.0f, 1f);
                 yield return null;
             }
 

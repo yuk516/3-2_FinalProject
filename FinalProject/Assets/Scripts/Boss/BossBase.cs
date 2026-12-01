@@ -143,13 +143,14 @@ namespace FallingDodger.Boss
                 CameraShake.Instance.Shake(2.0f, 0.4f);
             }
 
-            // 보스 초대형 자멸 폭발음
+            // 보스 초대형 자멸 폭발음 (저주파 굉음 + 크런치 파열음 동시 레이어로 강력한 타격감)
             if (FallingDodger.Audio.AudioManager.Instance != null)
             {
-                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.BossExplosion);
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.BossExplosion, 1.15f);
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerExplosion, 0.95f);
             }
 
-            // 보스 몸체 스프라이트 붉은색/하얀색 격렬한 깜빡임
+            // 보스 몸체 스프라이트 붉은색/하얀색 격렬한 깜빡임 + 연쇄 폭발음
             SpriteRenderer[] renderers = GetComponentsInChildren<SpriteRenderer>();
             for (int i = 0; i < 8; i++)
             {
@@ -158,6 +159,22 @@ namespace FallingDodger.Boss
                 {
                     if (r != null) r.color = flashColor;
                 }
+
+                if (FallingDodger.Audio.AudioManager.Instance != null)
+                {
+                    if (i == 2 || i == 4)
+                    {
+                        FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerExplosion, 0.85f);
+                        FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.BossExplosion, 0.9f);
+                    }
+                    else if (i == 7)
+                    {
+                        // 최종 격침 대폭발 피날레
+                        FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.BossExplosion, 1.2f);
+                        FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerExplosion, 1.15f);
+                    }
+                }
+
                 yield return new WaitForSeconds(0.15f);
             }
 

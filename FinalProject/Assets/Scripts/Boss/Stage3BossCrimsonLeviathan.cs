@@ -35,6 +35,11 @@ namespace FallingDodger.Boss
         private Transform _leftThruster;
         private Transform _rightThruster;
 
+        // 바닥 역류 고시인성 사전 경고 오브젝트 및 프로시저럴 스프라이트 캐시
+        private readonly List<GameObject> _activeSurgeWarnings = new List<GameObject>();
+        private static Sprite _surgeWarnLaneSprite;
+        private static Sprite _surgeWarnChevronSprite;
+
         private void Awake()
         {
             _bossName = "CRIMSON LEVIATHAN";
@@ -160,49 +165,232 @@ namespace FallingDodger.Boss
         #region 공격 패턴 구현
 
         /// <summary>
-        /// 패턴 1: 바닥 역류 서지 파동 & 상하 협공 화염 탄막 (총 40발)
-        /// 1) 화면 하단 밖(Y: -8.5)에서 솟구치는 상향 역류 탄환 6발 (중앙 및 측면 안전 통로 확보)
-        /// 2) 보스 상단에서 쏟아지는 부채꼴 2단 화염탄 28발 (14발 + 14발)
-        /// 3) 중앙 융해로 집중 탄환 6발
+        /// 패턴 1: 고시인성 사전 경고 바닥 역류 서지 파동 & 3배 증강 상하 협공 화염 탄막
+        /// 1) 1.0초간 네온 옐로우/레드 수직 경고 레인 + 상향 화살표 비콘 점멸 후 6개 레인 x 3연발(18발) 역류
+        /// 2) 보스 상단에서 쏟아지는 부채꼴 3연속 x 2단계 (42발 + 42발 = 84발)
+        /// 3) 중앙 융해로 3갈래 집중 연사 (6회 x 3발 = 18발)
         /// </summary>
         private IEnumerator Pattern1_FloorSurgeAndDownwardBarrage()
         {
-            // 1단계: 화면 최하단 바닥(-8.5f)에서 솟구치는 상향 역류 탄환 (중앙 및 측면 안전 통로 확보)
-            // 플레이어가 -5.3f 부근에 위치하므로, 화면 밖(-8.5f)에서 여유로운 속도로 올라와 충분한 인지 및 회피 시간 제공
-            float[] surgeLanes = new float[] { -4.6f, -3.3f, -2.0f, 2.0f, 3.3f, 4.6f }; // 중앙 (-2.0f ~ 2.0f, 폭 4.0m) 안전 통로
-            for (int i = 0; i < surgeLanes.Length; i++)
-            {
-                Vector2 spawnPos = new Vector2(surgeLanes[i], -8.5f);
-                SpawnProjectile(spawnPos, Vector2.up, speed: 5.2f, sprite: _starBulletSprite, scale: 1.35f, isRot: true);
-            }
-
-            yield return new WaitForSeconds(0.45f);
+            // 1단계: 바닥 역류 6개 레인 사전 고시인성 경고 연출 (1.0초) -> 중앙(-2.0f ~ 2.0f, 폭 4.0m) 안전 통로 명확화
+            float[] surgeLanes = new float[] { -4.6f, -3.3f, -2.0f, 2.0f, 3.3f, 4.6f };
+            yield return StartCoroutine(ShowFloorSurgeWarningsRoutine(surgeLanes, warningDuration: 1.0f));
 
             if (_state != BossState.Active) yield break;
 
-            // 2단계: 상단 보스에서 쏟아지는 부채꼴 1차 14발 (-45도 ~ +45도)
+            // 경고 종료 즉시 각 경고 레인에서 3연발(3배 증강 = 총 18발) 역류 탄환 발사
+            for (int burst = 0; burst < 3; burst++)
+            {
+                if (_state != BossState.Active) yield break;
+
+                for (int i = 0; i < surgeLanes.Length; i++)
+                {
+                    Vector2 spawnPos = new Vector2(surgeLanes[i], -8.5f);
+                    SpawnProjectile(spawnPos, Vector2.up, speed: 5.5f + burst * 0.35f, sprite: _starBulletSprite, scale: 1.3f, isRot: true);
+                }
+
+                if (burst < 2) yield return new WaitForSeconds(0.16f);
+            }
+
+            yield return new WaitForSeconds(0.35f);
+
+            if (_state != BossState.Active) yield break;
+
+            // 2단계: 상단 보스에서 쏟아지는 1차 부채꼴 3연속 파동 (14발 x 3 = 42발, 3배 증강)
             Vector3 origin = _centerCore != null ? _centerCore.position : transform.position;
-            FireFan(origin, 14, -45f, 45f, speed: 7.2f, scale: 1.4f);
+            for (int wave = 0; wave < 3; wave++)
+            {
+                if (_state != BossState.Active) yield break;
+                float shift = (wave - 1) * 4f;
+                FireFan(origin, 14, -48f + shift, 48f + shift, speed: 7.0f + wave * 0.3f, scale: 1.3f);
+                yield return new WaitForSeconds(0.13f);
+            }
+
+            yield return new WaitForSeconds(0.18f);
+
+            if (_state != BossState.Active) yield break;
+
+            // 3단계: 2차 엇갈린 부채꼴 3연속 파동 (14발 x 3 = 42발, 3배 증강)
+            for (int wave = 0; wave < 3; wave++)
+            {
+                if (_state != BossState.Active) yield break;
+                float shift = (wave - 1) * 5f;
+                FireFan(origin, 14, -54f + shift, 54f + shift, speed: 7.5f + wave * 0.3f, scale: 1.35f);
+                yield return new WaitForSeconds(0.13f);
+            }
 
             yield return new WaitForSeconds(0.24f);
 
             if (_state != BossState.Active) yield break;
 
-            // 3단계: 부채꼴 2차 엇갈린 14발 (-50도 ~ +50도)
-            FireFan(origin, 14, -50f, 50f, speed: 7.8f, scale: 1.45f);
-
-            yield return new WaitForSeconds(0.28f);
-
-            if (_state != BossState.Active) yield break;
-
-            // 4단계: 중앙 융해로 고속 집중 6연사
+            // 4단계: 중앙 융해로 고속 집중 6연사 x 3갈래 (총 18발, 3배 증강)
+            float[] focusSpread = { -10f, 0f, 10f };
             for (int i = 0; i < 6; i++)
             {
                 if (_state != BossState.Active) yield break;
-                float angle = Random.Range(-12f, 12f);
-                Vector2 dir = Quaternion.Euler(0f, 0f, angle) * Vector2.down;
-                SpawnProjectile(origin, dir, speed: 8.5f, sprite: _laserBoltSprite, scale: 1.45f, isRot: false);
-                yield return new WaitForSeconds(0.08f);
+                float baseAngle = Random.Range(-12f, 12f);
+                foreach (float deg in focusSpread)
+                {
+                    Vector2 dir = Quaternion.Euler(0f, 0f, baseAngle + deg) * Vector2.down;
+                    SpawnProjectile(origin, dir, speed: 8.5f, sprite: _laserBoltSprite, scale: 1.35f, isRot: false);
+                }
+                yield return new WaitForSeconds(0.09f);
+            }
+        }
+
+        private IEnumerator ShowFloorSurgeWarningsRoutine(float[] lanes, float warningDuration)
+        {
+            ClearSurgeWarnings();
+            EnsureSurgeWarningSprites();
+
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.HazardPulse, 1.0f);
+            }
+
+            List<SpriteRenderer> laneRenderers = new List<SpriteRenderer>();
+            List<SpriteRenderer> beaconRenderers = new List<SpriteRenderer>();
+            List<Transform> beaconTransforms = new List<Transform>();
+
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                float x = lanes[i];
+
+                GameObject root = new GameObject($"Boss_FloorSurgeWarn_{i}");
+                root.transform.position = new Vector3(x, 0f, 0f);
+                _activeSurgeWarnings.Add(root);
+
+                // 얇고 깔끔한 수직 위험 가이드선 (플레이 시야 방해 최소화)
+                GameObject laneObj = new GameObject("WarnLane");
+                laneObj.transform.SetParent(root.transform, false);
+                laneObj.transform.localPosition = Vector3.zero;
+                laneObj.transform.localScale = new Vector3(0.18f, 16.5f, 1f);
+                SpriteRenderer laneSr = laneObj.AddComponent<SpriteRenderer>();
+                laneSr.sprite = _surgeWarnLaneSprite;
+                laneSr.sortingOrder = 19;
+                laneSr.color = new Color(1f, 0.9f, 0.15f, 0.28f);
+                laneRenderers.Add(laneSr);
+
+                // 바닥 상향 컴팩트 화살표 비콘 (플레이어 아래 Y=-6.6에 깔끔하게 점멸)
+                GameObject beaconObj = new GameObject("WarnBeacon");
+                beaconObj.transform.SetParent(root.transform, false);
+                beaconObj.transform.localPosition = new Vector3(0f, -6.6f, 0f);
+                beaconObj.transform.localScale = Vector3.one * 0.68f;
+                SpriteRenderer beaconSr = beaconObj.AddComponent<SpriteRenderer>();
+                beaconSr.sprite = _surgeWarnChevronSprite;
+                beaconSr.sortingOrder = 21;
+                beaconSr.color = new Color(1f, 0.98f, 0.2f, 0.95f);
+                beaconRenderers.Add(beaconSr);
+                beaconTransforms.Add(beaconObj.transform);
+            }
+
+            float elapsed = 0f;
+            bool flash = false;
+            while (elapsed < warningDuration)
+            {
+                if (_state != BossState.Active)
+                {
+                    ClearSurgeWarnings();
+                    yield break;
+                }
+
+                flash = !flash;
+                float progress = elapsed / warningDuration;
+                float scale = Mathf.Lerp(0.65f, 0.84f, progress) * (flash ? 1.06f : 0.94f);
+
+                for (int i = 0; i < laneRenderers.Count; i++)
+                {
+                    if (laneRenderers[i] != null)
+                    {
+                        laneRenderers[i].color = flash
+                            ? new Color(1f, 0.95f, 0.15f, 0.30f)
+                            : new Color(1f, 0.18f, 0.08f, 0.14f);
+                    }
+                    if (beaconRenderers[i] != null)
+                    {
+                        beaconRenderers[i].color = flash
+                            ? new Color(1f, 1f, 0.25f, 0.95f)
+                            : new Color(1f, 0.2f, 0.05f, 0.85f);
+                    }
+                    if (beaconTransforms[i] != null)
+                    {
+                        beaconTransforms[i].localScale = Vector3.one * scale;
+                    }
+                }
+
+                float step = progress > 0.65f ? 0.065f : 0.11f;
+                yield return new WaitForSeconds(step);
+                elapsed += step;
+            }
+
+            ClearSurgeWarnings();
+        }
+
+        private void ClearSurgeWarnings()
+        {
+            for (int i = 0; i < _activeSurgeWarnings.Count; i++)
+            {
+                if (_activeSurgeWarnings[i] != null)
+                {
+                    Destroy(_activeSurgeWarnings[i]);
+                }
+            }
+            _activeSurgeWarnings.Clear();
+        }
+
+        private static void EnsureSurgeWarningSprites()
+        {
+            if (_surgeWarnLaneSprite == null)
+            {
+                Texture2D tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+                Color[] pixels = new Color[32 * 32];
+                for (int y = 0; y < 32; y++)
+                {
+                    bool dash = (y % 8) < 5;
+                    for (int x = 0; x < 32; x++)
+                    {
+                        float dist = Mathf.Abs(x - 15.5f) / 15.5f;
+                        float alpha = 0f;
+                        if (dist < 0.25f) alpha = dash ? 1.0f : 0.45f;
+                        else if (dist < 0.88f) alpha = (1f - dist) * (dash ? 0.6f : 0.25f);
+                        pixels[y * 32 + x] = new Color(1f, 1f, 1f, alpha);
+                    }
+                }
+                tex.SetPixels(pixels);
+                tex.Apply();
+                _surgeWarnLaneSprite = Sprite.Create(tex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 32f);
+            }
+
+            if (_surgeWarnChevronSprite == null)
+            {
+                int size = 64;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                Color[] pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float nx = (x - size * 0.5f) / (size * 0.5f);
+                        float ny = (y - size * 0.5f) / (size * 0.5f);
+                        float absX = Mathf.Abs(nx);
+
+                        bool upperArrow = (ny <= 0.85f - absX * 0.95f) && (ny >= 0.45f - absX * 0.95f) && absX < 0.85f;
+                        bool lowerArrow = (ny <= 0.20f - absX * 0.95f) && (ny >= -0.20f - absX * 0.95f) && absX < 0.72f;
+                        bool outline = (!upperArrow && !lowerArrow) &&
+                                       (((ny <= 0.93f - absX * 0.95f) && (ny >= 0.37f - absX * 0.95f) && absX < 0.92f) ||
+                                        ((ny <= 0.28f - absX * 0.95f) && (ny >= -0.28f - absX * 0.95f) && absX < 0.80f));
+
+                        if (upperArrow || lowerArrow)
+                            pixels[y * size + x] = Color.white;
+                        else if (outline)
+                            pixels[y * size + x] = new Color(0.05f, 0.05f, 0.05f, 0.92f);
+                        else
+                            pixels[y * size + x] = Color.clear;
+                    }
+                }
+                tex.SetPixels(pixels);
+                tex.Apply();
+                _surgeWarnChevronSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f);
             }
         }
 
@@ -234,26 +422,30 @@ namespace FallingDodger.Boss
                 Vector2 targetPos = player != null ? (Vector2)player.transform.position : Vector2.down * 4f;
                 Vector2 aimDir = (targetPos - (Vector2)corePos).normalized;
 
-                // 조준 저격탄 발사
+                // 조준 저격탄 발사 (캐릭터 타겟팅 탄막 -> 기존 1발 유지)
                 SpawnProjectile(corePos, aimDir, speed: 9.2f, sprite: _laserBoltSprite, scale: 1.6f, isRot: false);
 
-                // 저격 순간 코어 주변에서 8방향 십자 확산탄 폭발 (총 8발)
-                for (int i = 0; i < 8; i++)
+                // 저격 순간 코어 주변에서 24방향 확산탄 폭발 (비타겟팅 3배 증강: 8발 -> 24발)
+                for (int i = 0; i < 24; i++)
                 {
-                    float angle = i * 45f;
+                    float angle = i * 15f;
                     Vector2 burstDir = Quaternion.Euler(0f, 0f, angle) * Vector2.down;
-                    SpawnProjectile(corePos, burstDir, speed: 6.5f, sprite: _starBulletSprite, scale: 1.35f, isRot: true);
+                    SpawnProjectile(corePos, burstDir, speed: 6.5f, sprite: _starBulletSprite, scale: 1.25f, isRot: true);
                 }
 
-                // 양 날개 포탑에서 4발씩 견제 사격
-                if (_outerLeftCannon != null)
-                    SpawnProjectile(_outerLeftCannon.position, new Vector2(0.2f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
-                if (_outerRightCannon != null)
-                    SpawnProjectile(_outerRightCannon.position, new Vector2(-0.2f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
-                if (_innerLeftCannon != null)
-                    SpawnProjectile(_innerLeftCannon.position, new Vector2(0.35f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
-                if (_innerRightCannon != null)
-                    SpawnProjectile(_innerRightCannon.position, new Vector2(-0.35f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
+                // 양 날개 포탑에서 각 3갈래 견제 사격 (비타겟팅 3배 증강: 4발 -> 12발)
+                float[] wingSpread = { -11f, 0f, 11f };
+                foreach (float deg in wingSpread)
+                {
+                    if (_outerLeftCannon != null)
+                        SpawnProjectile(_outerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(0.2f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
+                    if (_outerRightCannon != null)
+                        SpawnProjectile(_outerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(-0.2f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
+                    if (_innerLeftCannon != null)
+                        SpawnProjectile(_innerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(0.35f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
+                    if (_innerRightCannon != null)
+                        SpawnProjectile(_innerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(-0.35f, -1f).normalized, speed: 7.4f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
+                }
 
                 if (CameraShake.Instance != null)
                 {
@@ -289,28 +481,32 @@ namespace FallingDodger.Boss
 
             yield return new WaitForSeconds(0.35f);
 
-            // 2단계: 구체 하강 도중 8방향 혈염 폭풍 4회 연속 방사 (8 x 4 = 32발)
+            // 2단계: 구체 하강 도중 24방향 혈염 폭풍 4회 연속 방사 (비타겟팅 3배 증강: 24 x 4 = 96발)
+            float[] flankSpread = { -11f, 0f, 11f };
             for (int wave = 0; wave < 4; wave++)
             {
                 if (_state != BossState.Active) yield break;
 
-                float offsetAngle = wave * 22.5f;
-                for (int i = 0; i < 8; i++)
+                float offsetAngle = wave * 7.5f;
+                for (int i = 0; i < 24; i++)
                 {
-                    float angle = (i * 45f) + offsetAngle;
+                    float angle = (i * 15f) + offsetAngle;
                     Vector2 dir = Quaternion.Euler(0f, 0f, angle) * Vector2.down;
-                    SpawnProjectile(corePos, dir, speed: 6.8f, sprite: _starBulletSprite, scale: 1.4f, isRot: true);
+                    SpawnProjectile(corePos, dir, speed: 6.8f, sprite: _starBulletSprite, scale: 1.3f, isRot: true);
                 }
 
-                // 양현 포탑 교차탄 (회당 3발 = 12발)
-                if (_outerLeftCannon != null)
-                    SpawnProjectile(_outerLeftCannon.position, new Vector2(0.3f, -1f).normalized, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
-                if (_outerRightCannon != null)
-                    SpawnProjectile(_outerRightCannon.position, new Vector2(-0.3f, -1f).normalized, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
-                if (_innerLeftCannon != null)
-                    SpawnProjectile(_innerLeftCannon.position, Vector2.down, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.3f, isRot: false);
+                // 양현 포탑 교차탄 (비타겟팅 3배 증강: 회당 9발 x 4 = 36발)
+                foreach (float deg in flankSpread)
+                {
+                    if (_outerLeftCannon != null)
+                        SpawnProjectile(_outerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(0.3f, -1f).normalized, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
+                    if (_outerRightCannon != null)
+                        SpawnProjectile(_outerRightCannon.position, Quaternion.Euler(0f, 0f, deg) * new Vector2(-0.3f, -1f).normalized, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
+                    if (_innerLeftCannon != null)
+                        SpawnProjectile(_innerLeftCannon.position, Quaternion.Euler(0f, 0f, deg) * Vector2.down, speed: 7.2f, sprite: _laserBoltSprite, scale: 1.25f, isRot: false);
+                }
 
-                yield return new WaitForSeconds(0.24f);
+                yield return new WaitForSeconds(0.28f);
             }
         }
 
@@ -337,8 +533,15 @@ namespace FallingDodger.Boss
 
         #endregion
 
+        protected override IEnumerator DefeatSequenceRoutine()
+        {
+            ClearSurgeWarnings();
+            yield return base.DefeatSequenceRoutine();
+        }
+
         protected override void OnDestroy()
         {
+            ClearSurgeWarnings();
             base.OnDestroy();
         }
     }

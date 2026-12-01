@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -27,7 +28,8 @@ namespace FallingDodger.Audio
     /// [오디오 통합 관리 시스템]
     /// - BGM & SFX 채널 분리 및 실시간 마스터/BGM/SFX 볼륨 조절
     /// - PlayerPrefs 기반 볼륨 설정 영구 저장 및 자동 로드
-    /// - 16종 Kenney 효과음 사전 캐싱 및 다중 채널 SFX 풀링 재생
+    /// - 16종 Kenney 효과음 사전 캐싱, 음량 노멀라이징 및 다중 채널 SFX 풀링 재생
+    /// - 무전/대사 효과음 길이 단축(페이드아웃 트림) 전용 채널 지원
     /// </summary>
     public class AudioManager : MonoBehaviour
     {
@@ -44,14 +46,38 @@ namespace FallingDodger.Audio
 
         [Header("오디오 소스 컴포넌트")]
         private AudioSource _bgmSource;
+        private AudioSource _radioSource;
+        private Coroutine _radioFadeCoroutine;
+        private float _radioVolumeMultiplier = 1.0f;
         private List<AudioSource> _sfxPool = new List<AudioSource>();
-        private const int SFX_POOL_SIZE = 8;
+        private const int SFX_POOL_SIZE = 10;
 
         [Header("BGM 클립")]
         [SerializeField] private AudioClip _mainBgmClip;
 
         [Header("SFX 클립 매핑")]
         private Dictionary<SFXType, AudioClip> _sfxClips = new Dictionary<SFXType, AudioClip>();
+
+        // 클립별 체감 음량 밸런스 보정치 (피격음·보스 폭발음을 무전 소리 수준으로 증폭)
+        private readonly Dictionary<SFXType, float> _sfxDefaultGains = new Dictionary<SFXType, float>
+        {
+            { SFXType.PlayerHit, 2.2f },
+            { SFXType.PlayerShieldHit, 1.8f },
+            { SFXType.PlayerShieldBreak, 2.1f },
+            { SFXType.PlayerExplosion, 2.2f },
+            { SFXType.BossWarning, 1.5f },
+            { SFXType.BossBeam, 1.4f },
+            { SFXType.BossExplosion, 2.5f },
+            { SFXType.HazardPulse, 1.3f },
+            { SFXType.GoldPickup, 1.2f },
+            { SFXType.RadioBeep, 0.85f },
+            { SFXType.UIClick, 1.4f },
+            { SFXType.UIModalOpen, 1.25f },
+            { SFXType.UIModalClose, 1.25f },
+            { SFXType.UIUpgradeSuccess, 1.2f },
+            { SFXType.UIUpgradeError, 1.25f },
+            { SFXType.GameOver, 1.5f }
+        };
 
         public float MasterVolume => _masterVolume;
         public float BGMVolume => _bgmVolume;
@@ -79,6 +105,11 @@ namespace FallingDodger.Audio
             _bgmSource = gameObject.AddComponent<AudioSource>();
             _bgmSource.loop = true;
             _bgmSource.playOnAwake = false;
+
+            // 무전/대사 효과음 전용 오디오 소스 (길이 조절 및 중복 방지)
+            _radioSource = gameObject.AddComponent<AudioSource>();
+            _radioSource.loop = false;
+            _radioSource.playOnAwake = false;
 
             // SFX 전용 오디오 소스 풀 (다중 효과음 동시 재생)
             for (int i = 0; i < SFX_POOL_SIZE; i++)
@@ -122,6 +153,11 @@ namespace FallingDodger.Audio
                 {
                     src.volume = effectiveSfxVol;
                 }
+            }
+
+            if (_radioSource != null)
+            {
+                _radioSource.volume = Mathf.Clamp01(effectiveSfxVol * _radioVolumeMultiplier);
             }
         }
 
@@ -189,22 +225,79 @@ namespace FallingDodger.Audio
         }
 
         /// <summary>
-        /// 지정된 타입의 SFX 효과음 재생 (풀링 기반)
+        /// 지정된 타입의 SFX 효과음 재생 (클립별 음량 노멀라이징 자동 반영)
         /// </summary>
         public void PlaySFX(SFXType type, float volumeScale = 1.0f)
         {
             if (_sfxClips.TryGetValue(type, out AudioClip clip) && clip != null)
             {
-                PlaySFX(clip, volumeScale);
+                float defaultGain = _sfxDefaultGains.TryGetValue(type, out float g) ? g : 1.0f;
+                PlaySFX(clip, defaultGain * volumeScale);
             }
         }
 
         /// <summary>
-        /// AudioClip 직접 재생
+        /// 지정된 비율(예: 0.5f = 절반 길이)만큼만 재생 후 부드럽게 페이드아웃 (무전/대사 효과음용)
+        /// </summary>
+        public void PlaySFXTrimmed(SFXType type, float durationRatio = 0.5f, float volumeScale = 1.0f)
+        {
+            if (_radioSource == null) return;
+
+            if (_sfxClips.TryGetValue(type, out AudioClip clip) && clip != null)
+            {
+                if (_radioFadeCoroutine != null)
+                {
+                    StopCoroutine(_radioFadeCoroutine);
+                    _radioFadeCoroutine = null;
+                }
+
+                float defaultGain = _sfxDefaultGains.TryGetValue(type, out float g) ? g : 1.0f;
+                float targetScale = Mathf.Clamp(defaultGain * volumeScale, 0f, 1.5f);
+                float playDuration = Mathf.Max(0.15f, clip.length * Mathf.Clamp(durationRatio, 0.1f, 1.0f));
+
+                _radioFadeCoroutine = StartCoroutine(PlayTrimmedRoutine(clip, playDuration, targetScale));
+            }
+        }
+
+        private IEnumerator PlayTrimmedRoutine(AudioClip clip, float duration, float baseScale)
+        {
+            _radioSource.Stop();
+            _radioSource.clip = clip;
+            _radioVolumeMultiplier = baseScale;
+            _radioSource.volume = Mathf.Clamp01(_masterVolume * _sfxVolume * _radioVolumeMultiplier);
+            _radioSource.Play();
+
+            float fadeTime = Mathf.Min(0.15f, duration * 0.25f);
+            float holdTime = Mathf.Max(0f, duration - fadeTime);
+
+            float elapsed = 0f;
+            while (elapsed < holdTime)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                _radioSource.volume = Mathf.Clamp01(_masterVolume * _sfxVolume * _radioVolumeMultiplier);
+                yield return null;
+            }
+
+            float fadeElapsed = 0f;
+            while (fadeElapsed < fadeTime)
+            {
+                fadeElapsed += Time.unscaledDeltaTime;
+                float t = 1f - Mathf.Clamp01(fadeElapsed / fadeTime);
+                _radioSource.volume = Mathf.Clamp01(_masterVolume * _sfxVolume * _radioVolumeMultiplier * t);
+                yield return null;
+            }
+
+            _radioSource.Stop();
+            _radioVolumeMultiplier = 1.0f;
+            _radioFadeCoroutine = null;
+        }
+
+        /// <summary>
+        /// AudioClip 직접 재생 (이중 볼륨 감쇠 제거 및 1.0 이상 확실한 증폭 지원)
         /// </summary>
         public void PlaySFX(AudioClip clip, float volumeScale = 1.0f)
         {
-            if (clip == null) return;
+            if (clip == null || volumeScale <= 0f) return;
 
             // 유휴 상태의 AudioSource 검색
             AudioSource targetSrc = null;
@@ -225,8 +318,16 @@ namespace FallingDodger.Audio
 
             if (targetSrc != null)
             {
-                float finalVol = _masterVolume * _sfxVolume * Mathf.Clamp01(volumeScale);
-                targetSrc.PlayOneShot(clip, finalVol);
+                targetSrc.volume = _masterVolume * _sfxVolume;
+
+                // volumeScale > 1.0f일 때 플랫폼별 클램핑을 피하고 확실한 증폭을 위해 분할 레이어 재생 (최대 3.0x)
+                float remaining = Mathf.Clamp(volumeScale, 0f, 3.0f);
+                while (remaining > 0.001f)
+                {
+                    float chunk = Mathf.Min(remaining, 1.0f);
+                    targetSrc.PlayOneShot(clip, chunk);
+                    remaining -= chunk;
+                }
             }
         }
 

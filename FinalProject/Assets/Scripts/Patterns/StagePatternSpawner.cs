@@ -34,6 +34,10 @@ namespace FallingDodger.Patterns
         private Coroutine _spawnCoroutine;
         private Coroutine _hazardCoroutine;
 
+        // 3단계 바닥/상단 역류 고시인성 경고용 프로시저럴 스프라이트 캐시
+        private static Sprite _warningLaneSprite;
+        private static Sprite _warningChevronSprite;
+
         public int CurrentStage
         {
             get => _currentStage;
@@ -75,6 +79,8 @@ namespace FallingDodger.Patterns
             }
 
             // 기믹 오브젝트 제거
+            foreach (var h in FindObjectsByType<ScoutDroneSquadronHazard>(FindObjectsSortMode.None))
+                if (h != null) Destroy(h.gameObject);
             foreach (var h in FindObjectsByType<SpaceDebrisHazard>(FindObjectsSortMode.None))
                 if (h != null) Destroy(h.gameObject);
             foreach (var h in FindObjectsByType<GravityHazard>(FindObjectsSortMode.None))
@@ -113,12 +119,21 @@ namespace FallingDodger.Patterns
         }
 
         /// <summary>
-        /// 2, 3, 4단계 레벨 디자인 기믹 생명주기 관리 코루틴
+        /// 1, 2, 3, 4단계 레벨 디자인 기믹 생명주기 관리 코루틴
         /// </summary>
         private IEnumerator HazardRoutine()
         {
             switch (_currentStage)
             {
+                case 1:
+                    // 1단계: 15초에 선봉 정찰 드론 3기 V자 편대 출현 (6.6초 순항 후 보스 직전 이탈)
+                    yield return new WaitForSeconds(15.0f);
+                    if (!_isSpawning) yield break;
+
+                    GameObject squadron = new GameObject("Hazard_ScoutDroneSquadron");
+                    squadron.AddComponent<ScoutDroneSquadronHazard>();
+                    break;
+
                 case 2:
                     // 2단계: 12초에 중앙 회전 우주선 잔해 출현
                     yield return new WaitForSeconds(12.0f);
@@ -258,7 +273,7 @@ namespace FallingDodger.Patterns
         }
 
         /// <summary>
-        /// [3단계: 3초 전 경고 표시 + 하단 역류 또는 초고속 탄막]
+        /// [3단계: 고시인성 궤적 경고선 + 화살표 비콘 후 하단 역류 또는 초고속 탄막]
         /// </summary>
         private IEnumerator SpawnWarningReverseOrFastMeteorRoutine()
         {
@@ -266,27 +281,44 @@ namespace FallingDodger.Patterns
             float randomX = Random.Range(bounds.MinX + 1.0f, bounds.MaxX - 1.0f);
             bool isReverse = Random.value < 0.5f;
 
-            Vector2 warningPos = isReverse ? new Vector2(randomX, bounds.MinY + 0.5f) : new Vector2(randomX, bounds.MaxY - 0.5f);
+            EnsureWarningSprites();
 
-            // 1. 화면에 3초 동안 깜빡이는 경고 마커 생성
+            float camHeight = bounds.MaxY - bounds.MinY;
+            float centerY = (bounds.MaxY + bounds.MinY) * 0.5f;
+            Vector2 beaconPos = isReverse
+                ? new Vector2(randomX, bounds.MinY + 0.55f)
+                : new Vector2(randomX, bounds.MaxY - 0.55f);
+
+            // 1. 슬림하고 선명한 경고 루트 오브젝트 (시야를 가리지 않는 얇은 수직 레인 + 컴팩트 화살표)
             GameObject warningObj = new GameObject("Warning_Indicator");
             warningObj.tag = "Respawn";
-            warningObj.transform.position = warningPos;
+            warningObj.transform.position = new Vector3(randomX, centerY, 0f);
 
-            SpriteRenderer sr = warningObj.AddComponent<SpriteRenderer>();
-            sr.sortingOrder = 20;
+            // 1-A. 얇고 투명한 수직 경로 가이드선 (플레이 방해 최소화)
+            GameObject laneObj = new GameObject("Warning_Lane");
+            laneObj.transform.SetParent(warningObj.transform, false);
+            laneObj.transform.localPosition = Vector3.zero;
+            laneObj.transform.localScale = new Vector3(0.16f, camHeight + 1.0f, 1f);
+            SpriteRenderer laneSr = laneObj.AddComponent<SpriteRenderer>();
+            laneSr.sprite = _warningLaneSprite;
+            laneSr.sortingOrder = 19;
+            laneSr.color = new Color(1f, 0.85f, 0.1f, 0.25f);
 
-            // 기본 원형/십자 스프라이트 또는 Kenney 에셋 사용
-            if (_meteorSprites != null && _meteorSprites.Count > 0)
-            {
-                sr.sprite = _meteorSprites[0];
-            }
-            sr.color = new Color(1f, 0.2f, 0.2f, 0.8f);
-            warningObj.transform.localScale = new Vector3(0.4f, 0.4f, 1f);
+            // 1-B. 발사 방향을 가리키는 컴팩트 화살표 비콘
+            GameObject beaconObj = new GameObject("Warning_Beacon");
+            beaconObj.transform.SetParent(warningObj.transform, false);
+            beaconObj.transform.position = beaconPos;
+            beaconObj.transform.rotation = isReverse ? Quaternion.identity : Quaternion.Euler(0f, 0f, 180f);
+            beaconObj.transform.localScale = Vector3.one * 0.58f;
+            SpriteRenderer beaconSr = beaconObj.AddComponent<SpriteRenderer>();
+            beaconSr.sprite = _warningChevronSprite;
+            beaconSr.sortingOrder = 21;
+            beaconSr.color = new Color(1f, 0.95f, 0.15f, 0.95f);
 
-            // 2. 2.5 ~ 3초 동안 깜빡임 연출
+            // 2. 2.0초 동안 고대비(노랑 <-> 빨강) 점멸 및 미세 펄스 연출
             float elapsed = 0f;
-            float totalWarningTime = 2.5f;
+            float totalWarningTime = 2.0f;
+            bool flashToggle = false;
             while (elapsed < totalWarningTime)
             {
                 if (!_isSpawning)
@@ -295,21 +327,35 @@ namespace FallingDodger.Patterns
                     yield break;
                 }
 
-                if (sr != null)
+                flashToggle = !flashToggle;
+                float progress = elapsed / totalWarningTime;
+                float pulseScale = Mathf.Lerp(0.55f, 0.72f, progress) * (flashToggle ? 1.06f : 0.94f);
+
+                if (beaconSr != null)
                 {
-                    Color c = sr.color;
-                    c.a = c.a > 0.4f ? 0.2f : 0.9f;
-                    sr.color = c;
+                    beaconSr.color = flashToggle
+                        ? new Color(1f, 0.98f, 0.2f, 0.95f)
+                        : new Color(1f, 0.2f, 0.05f, 0.85f);
+                    beaconObj.transform.localScale = Vector3.one * pulseScale;
                 }
 
-                yield return new WaitForSeconds(0.15f);
-                elapsed += 0.15f;
+                if (laneSr != null)
+                {
+                    laneSr.color = flashToggle
+                        ? new Color(1f, 0.9f, 0.15f, 0.28f)
+                        : new Color(1f, 0.18f, 0.05f, 0.14f);
+                }
+
+                // 발사 직전 0.6초는 더 빠르게 점멸하여 임박 알림
+                float step = progress > 0.7f ? 0.07f : 0.13f;
+                yield return new WaitForSeconds(step);
+                elapsed += step;
             }
 
             Destroy(warningObj);
             if (!_isSpawning) yield break;
 
-            // 3. 3초 경고 종료 즉시 맹렬한 속도(8~11f)로 역류 또는 하강 탄막 발사!
+            // 3. 경고 종료 즉시 고속(8.5~11f)으로 역류 또는 하강 탄막 발사!
             Vector2 launchPos = isReverse ? new Vector2(randomX, bounds.MinY - 1.0f) : new Vector2(randomX, bounds.MaxY + 1.0f);
             Vector2 dir = isReverse ? Vector2.up : Vector2.down;
             float speed = Random.Range(8.5f, 11.0f);
@@ -318,7 +364,64 @@ namespace FallingDodger.Patterns
             SpriteRenderer meteorSr = meteor.GetComponent<SpriteRenderer>();
             if (meteorSr != null)
             {
-                meteorSr.color = new Color(1f, 0.35f, 0.35f); // 붉은색 고속 특수 운석
+                meteorSr.color = new Color(1f, 0.8f, 0.2f); // 경고 색상과 통일된 고열 주황-금색 고속 운석
+            }
+        }
+
+        private static void EnsureWarningSprites()
+        {
+            if (_warningLaneSprite == null)
+            {
+                Texture2D tex = new Texture2D(32, 32, TextureFormat.RGBA32, false);
+                Color[] pixels = new Color[32 * 32];
+                for (int y = 0; y < 32; y++)
+                {
+                    bool isDash = (y % 8) < 5; // 점선 가이드 패턴
+                    for (int x = 0; x < 32; x++)
+                    {
+                        float dist = Mathf.Abs(x - 15.5f) / 15.5f;
+                        float alpha = 0f;
+                        if (dist < 0.22f) alpha = isDash ? 1.0f : 0.4f;
+                        else if (dist < 0.85f) alpha = (1f - dist) * (isDash ? 0.55f : 0.25f);
+                        pixels[y * 32 + x] = new Color(1f, 1f, 1f, alpha);
+                    }
+                }
+                tex.SetPixels(pixels);
+                tex.Apply();
+                _warningLaneSprite = Sprite.Create(tex, new Rect(0, 0, 32, 32), new Vector2(0.5f, 0.5f), 32f);
+            }
+
+            if (_warningChevronSprite == null)
+            {
+                int size = 64;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                Color[] pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float nx = (x - size * 0.5f) / (size * 0.5f); // -1..1
+                        float ny = (y - size * 0.5f) / (size * 0.5f); // -1..1
+                        float absX = Mathf.Abs(nx);
+
+                        // 상향 이중 화살표(▲▲) 쉐브론 디자인
+                        bool upperArrow = (ny <= 0.85f - absX * 0.95f) && (ny >= 0.45f - absX * 0.95f) && absX < 0.85f;
+                        bool lowerArrow = (ny <= 0.20f - absX * 0.95f) && (ny >= -0.20f - absX * 0.95f) && absX < 0.72f;
+                        bool outline = (!upperArrow && !lowerArrow) &&
+                                       (((ny <= 0.93f - absX * 0.95f) && (ny >= 0.37f - absX * 0.95f) && absX < 0.92f) ||
+                                        ((ny <= 0.28f - absX * 0.95f) && (ny >= -0.28f - absX * 0.95f) && absX < 0.80f));
+
+                        if (upperArrow || lowerArrow)
+                            pixels[y * size + x] = Color.white;
+                        else if (outline)
+                            pixels[y * size + x] = new Color(0.05f, 0.05f, 0.05f, 0.9f); // 검정 외곽선으로 가시성 극대화
+                        else
+                            pixels[y * size + x] = Color.clear;
+                    }
+                }
+                tex.SetPixels(pixels);
+                tex.Apply();
+                _warningChevronSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f);
             }
         }
 

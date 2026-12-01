@@ -154,15 +154,19 @@ namespace FallingDodger.Player
             {
                 if (FallingDodger.Audio.AudioManager.Instance != null)
                 {
-                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerExplosion);
-                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.GameOver);
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerExplosion, 1.2f);
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.GameOver, 1.0f);
                 }
                 Die();
             }
             else
             {
                 if (FallingDodger.Audio.AudioManager.Instance != null)
-                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerHit);
+                {
+                    // 금속 충돌음 + 묵직한 타격 크런치 레이어로 선명하고 큰 피격음 구현
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerHit, 1.15f);
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.PlayerExplosion, 0.45f);
+                }
 
                 StartCoroutine(InvincibilityRoutine());
             }
