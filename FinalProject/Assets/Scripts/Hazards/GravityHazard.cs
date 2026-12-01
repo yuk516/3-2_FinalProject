@@ -50,35 +50,15 @@ namespace FallingDodger.Hazards
 
         private void LoadSprites()
         {
-#if UNITY_EDITOR
             if (_coreSprite == null)
-                _coreSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue08.png");
+                _coreSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue08");
             if (_vortexSprite == null)
-                _vortexSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/shield3.png");
+                _vortexSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/shield3");
             if (_particleSprite == null)
-                _particleSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/star1.png");
+                _particleSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/star1");
             if (_waveSprite == null)
-                _waveSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/shield1.png")
+                _waveSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/shield1")
                               ?? _vortexSprite;
-#endif
-        }
-
-        private Sprite LoadSpriteSafe(string path)
-        {
-#if UNITY_EDITOR
-            Sprite s = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
-            if (s != null) return s;
-
-            Object[] all = UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path);
-            if (all != null)
-            {
-                foreach (var obj in all)
-                {
-                    if (obj is Sprite sp) return sp;
-                }
-            }
-#endif
-            return null;
         }
 
         private void BuildVisuals()

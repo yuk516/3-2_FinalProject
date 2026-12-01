@@ -34,6 +34,16 @@ namespace FallingDodger.Boss
         protected BossState _state = BossState.Spawning;
         protected float _timer = 0f;
         protected Coroutine _battleCoroutine;
+        protected PlayerController _cachedPlayer;
+
+        protected PlayerController GetPlayer()
+        {
+            if (_cachedPlayer == null)
+            {
+                _cachedPlayer = FindAnyObjectByType<PlayerController>();
+            }
+            return _cachedPlayer;
+        }
 
         public string BossName => _bossName;
         public string BossTitle => _bossTitle;

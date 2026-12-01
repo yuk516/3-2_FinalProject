@@ -64,6 +64,9 @@ namespace FallingDodger.UI
         private GUIStyle _roundedPanelStyle;
         private GUIStyle _roundedBorderStyle;
         private GUIStyle _labelBaseStyle;
+        private GUIStyle _shadowLabelStyle;
+        private GUIStyle _measureStyle;
+        private readonly GUIContent _measureContent = new GUIContent();
         private bool _isInitialized = false;
 
         // 옵션 볼륨 캐시 (마스터 / BGM / SFX)
@@ -138,17 +141,15 @@ namespace FallingDodger.UI
 
         private void LoadKenneyTextures()
         {
-#if UNITY_EDITOR
-            _starFilledTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Blue/Default/star.png");
-            _starEmptyTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/kenney_ui-pack/PNG/Blue/Default/star_outline.png");
-            _lifeIconTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/UI/playerLife1_blue.png");
-            _kenneyFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>("Assets/Sprites/kenney_ui-pack/Font/Kenney Future.ttf");
+            _starFilledTex = FallingDodger.Utils.ResourceAssetLoader.LoadTexture("Sprites/kenney_ui-pack/PNG/Blue/Default/star");
+            _starEmptyTex = FallingDodger.Utils.ResourceAssetLoader.LoadTexture("Sprites/kenney_ui-pack/PNG/Blue/Default/star_outline");
+            _lifeIconTex = FallingDodger.Utils.ResourceAssetLoader.LoadTexture("Sprites/Kenney_SpaceShooter/PNG/UI/playerLife1_blue");
+            _kenneyFont = FallingDodger.Utils.ResourceAssetLoader.LoadFont("Sprites/kenney_ui-pack/Font/Kenney Future");
 
-            _shipBlueTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue.png");
-            _shipGreenTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_green.png");
-            _shipOrangeTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_orange.png");
-            _shipRedTex = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_red.png");
-#endif
+            _shipBlueTex = FallingDodger.Utils.ResourceAssetLoader.LoadTexture("Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue");
+            _shipGreenTex = FallingDodger.Utils.ResourceAssetLoader.LoadTexture("Sprites/Kenney_SpaceShooter/PNG/playerShip1_green");
+            _shipOrangeTex = FallingDodger.Utils.ResourceAssetLoader.LoadTexture("Sprites/Kenney_SpaceShooter/PNG/playerShip1_orange");
+            _shipRedTex = FallingDodger.Utils.ResourceAssetLoader.LoadTexture("Sprites/Kenney_SpaceShooter/PNG/playerShip1_red");
         }
 
         private void InitStyles()
@@ -170,6 +171,10 @@ namespace FallingDodger.UI
 
             _labelBaseStyle = new GUIStyle(GUI.skin.label);
             SetTextColor(_labelBaseStyle, COL_TEXT_PRIMARY);
+
+            // GC 최적화: 프레임당 수십 회 발생하던 new GUIStyle 할당을 제거하기 위한 재사용 스타일 캐시
+            _shadowLabelStyle = new GUIStyle(GUI.skin.label);
+            _measureStyle = new GUIStyle(GUI.skin.label);
 
             _isInitialized = true;
         }
@@ -504,28 +509,26 @@ namespace FallingDodger.UI
         }
 
         /// <summary>
-        /// 높은 가독성을 보장하는 드롭섀도우 텍스트 렌더러
+        /// 높은 가독성을 보장하는 드롭섀도우 텍스트 렌더러 (GC Zero 캐시 스타일 재사용)
         /// </summary>
         private void DrawShadowLabel(Rect rect, string text, int fontSize, FontStyle fontStyle, TextAnchor align, Color color, bool wordWrap = false, bool richText = false)
         {
-            GUIStyle style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = fontSize,
-                fontStyle = fontStyle,
-                alignment = align,
-                wordWrap = wordWrap,
-                richText = richText
-            };
+            _shadowLabelStyle.font = _kenneyFont != null ? _kenneyFont : GUI.skin.font;
+            _shadowLabelStyle.fontSize = fontSize;
+            _shadowLabelStyle.fontStyle = fontStyle;
+            _shadowLabelStyle.alignment = align;
+            _shadowLabelStyle.wordWrap = wordWrap;
+            _shadowLabelStyle.richText = richText;
 
             // 다크 드롭 섀도우 (게임 배경 위에서도 뚜렷한 대비 보장)
             if (!richText)
             {
-                SetTextColor(style, new Color(0f, 0f, 0f, 0.72f * color.a));
-                GUI.Label(new Rect(rect.x + 1.5f, rect.y + 2f, rect.width, rect.height), text, style);
+                SetTextColor(_shadowLabelStyle, new Color(0f, 0f, 0f, 0.72f * color.a));
+                GUI.Label(new Rect(rect.x + 1.5f, rect.y + 2f, rect.width, rect.height), text, _shadowLabelStyle);
             }
 
-            SetTextColor(style, color);
-            GUI.Label(rect, text, style);
+            SetTextColor(_shadowLabelStyle, color);
+            GUI.Label(rect, text, _shadowLabelStyle);
         }
 
         /// <summary>
@@ -851,8 +854,11 @@ namespace FallingDodger.UI
             }
             else
             {
-                GUIStyle calcStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold };
-                float bonusW = calcStyle.CalcSize(new GUIContent(bonusValStr)).x + 4f;
+                _measureStyle.font = _kenneyFont != null ? _kenneyFont : GUI.skin.font;
+                _measureStyle.fontSize = 12;
+                _measureStyle.fontStyle = FontStyle.Bold;
+                _measureContent.text = bonusValStr;
+                float bonusW = _measureStyle.CalcSize(_measureContent).x + 4f;
                 DrawShadowLabel(new Rect(valX + valW - bonusW, y, bonusW, 20), bonusValStr, 12, FontStyle.Bold, TextAnchor.MiddleRight, bonusColor);
                 DrawShadowLabel(new Rect(valX, y, valW - bonusW, 20), baseValStr, 12, FontStyle.Bold, TextAnchor.MiddleRight, COL_TEXT_PRIMARY);
             }

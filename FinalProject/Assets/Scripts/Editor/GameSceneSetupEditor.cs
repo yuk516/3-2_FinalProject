@@ -87,10 +87,10 @@ namespace FallingDodger.EditorTools
             // 1. 스테이지 1~4 배경 텍스처 임포터 자동 설정
             string[] bgPaths = new string[]
             {
-                "Assets/Sprites/Backgrounds/Stage1_Background.png",
-                "Assets/Sprites/Backgrounds/Stage2_Background.png",
-                "Assets/Sprites/Backgrounds/Stage3_Background.png",
-                "Assets/Sprites/Backgrounds/Stage4_Background.png"
+                "Assets/Resources/Sprites/Backgrounds/Stage1_Background.png",
+                "Assets/Resources/Sprites/Backgrounds/Stage2_Background.png",
+                "Assets/Resources/Sprites/Backgrounds/Stage3_Background.png",
+                "Assets/Resources/Sprites/Backgrounds/Stage4_Background.png"
             };
 
             foreach (string p in bgPaths)
@@ -103,7 +103,7 @@ namespace FallingDodger.EditorTools
                 }
             }
 
-            Sprite bgSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage1_Background.png");
+            Sprite bgSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Sprites/Backgrounds/Stage1_Background.png");
             if (bgSprite != null)
             {
                 sr.sprite = bgSprite;
@@ -121,7 +121,7 @@ namespace FallingDodger.EditorTools
             }
 
             // 2. Kenney 기본 타일 배경 Fallback
-            Sprite fallbackSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/Backgrounds/darkPurple.png");
+            Sprite fallbackSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Sprites/Kenney_SpaceShooter/Backgrounds/darkPurple.png");
             if (fallbackSprite != null)
             {
                 sr.sprite = fallbackSprite;
@@ -151,7 +151,7 @@ namespace FallingDodger.EditorTools
             SpriteRenderer sr = player.GetComponent<SpriteRenderer>();
             if (sr == null) sr = player.AddComponent<SpriteRenderer>();
 
-            Sprite shipSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue.png");
+            Sprite shipSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue.png");
             if (shipSprite != null)
             {
                 sr.sprite = shipSprite;
@@ -195,11 +195,11 @@ namespace FallingDodger.EditorTools
             // 운석 스프라이트 목록 불러오기
             string[] meteorPaths = new string[]
             {
-                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_big1.png",
-                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_med1.png",
-                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_small1.png",
-                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_big1.png",
-                "Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_med1.png"
+                "Assets/Resources/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_big1.png",
+                "Assets/Resources/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_med1.png",
+                "Assets/Resources/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_small1.png",
+                "Assets/Resources/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_big1.png",
+                "Assets/Resources/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_med1.png"
             };
 
             List<Sprite> sprites = new List<Sprite>();

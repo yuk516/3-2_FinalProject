@@ -55,22 +55,20 @@ namespace FallingDodger.Boss
 
         private void LoadSprites()
         {
-#if UNITY_EDITOR
             if (_hullSprite == null)
-                _hullSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack5.png");
+                _hullSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack5");
             if (_coreSprite == null)
-                _coreSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/ufoYellow.png");
+                _coreSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/ufoYellow");
             if (_wingCannonSprite == null)
-                _wingCannonSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack1.png");
+                _wingCannonSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack1");
             if (_thrusterSprite == null)
-                _thrusterSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/fire14.png");
+                _thrusterSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/fire14");
             if (_laserBoltSprite == null)
-                _laserBoltSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue01.png");
+                _laserBoltSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue01");
             if (_voidSphereSprite == null)
-                _voidSphereSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/shield1.png");
+                _voidSphereSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/shield1");
             if (_chaosStarSprite == null)
-                _chaosStarSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue08.png");
-#endif
+                _chaosStarSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue08");
         }
 
         private void BuildBossVisuals()

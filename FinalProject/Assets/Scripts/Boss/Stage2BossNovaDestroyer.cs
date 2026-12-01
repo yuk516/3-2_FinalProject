@@ -51,22 +51,20 @@ namespace FallingDodger.Boss
 
         private void LoadSprites()
         {
-#if UNITY_EDITOR
             if (_hullSprite == null)
-                _hullSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlue5.png");
+                _hullSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlue5");
             if (_coreSprite == null)
-                _coreSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/ufoBlue.png");
+                _coreSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/ufoBlue");
             if (_cannonSprite == null)
-                _cannonSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Parts/gun00.png");
+                _cannonSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Parts/gun00");
             if (_thrusterSprite == null)
-                _thrusterSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/fire01.png");
+                _thrusterSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/fire01");
             if (_laserBoltSprite == null)
-                _laserBoltSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue01.png");
+                _laserBoltSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue01");
             if (_novaSphereSprite == null)
-                _novaSphereSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/shield2.png");
+                _novaSphereSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/shield2");
             if (_starBulletSprite == null)
-                _starBulletSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue08.png");
-#endif
+                _starBulletSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserBlue08");
         }
 
         private void BuildBossVisuals()
@@ -368,7 +366,7 @@ namespace FallingDodger.Boss
                 {
                     if (_state != BossState.Active) yield break;
 
-                    PlayerController player = FindAnyObjectByType<PlayerController>();
+                    PlayerController player = GetPlayer();
                     Vector2 targetPos = player != null ? (Vector2)player.transform.position : Vector2.down * 5f;
 
                     if (cannonOrder[i] != null)

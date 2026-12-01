@@ -46,6 +46,27 @@ namespace FallingDodger.Patterns
 
         public bool IsSpawning => _isSpawning;
 
+        private void Awake()
+        {
+            // 빌드 안전장치: 인스펙터 운석 리스트가 비어 있을 경우 Resources에서 자동 로드
+            if (_meteorSprites == null || _meteorSprites.Count == 0)
+            {
+                _meteorSprites = new List<Sprite>();
+                string[] paths = {
+                    "Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_big1",
+                    "Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_med1",
+                    "Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_small1",
+                    "Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_big1",
+                    "Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorGrey_med1"
+                };
+                foreach (string p in paths)
+                {
+                    Sprite s = ResourceAssetLoader.LoadSprite(p);
+                    if (s != null) _meteorSprites.Add(s);
+                }
+            }
+        }
+
         public void StartSpawning()
         {
             if (_isSpawning) StopSpawning();

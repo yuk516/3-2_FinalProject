@@ -57,28 +57,26 @@ namespace FallingDodger.Core
 
         public void LoadBackgroundSprites()
         {
-#if UNITY_EDITOR
             if (_stage1Background == null)
-                _stage1Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage1_Background.png");
+                _stage1Background = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Backgrounds/Stage1_Background");
 
             if (_stage2Background == null)
-                _stage2Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage2_Background.png");
+                _stage2Background = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Backgrounds/Stage2_Background");
 
             if (_stage3Background == null)
-                _stage3Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage3_Background.png");
+                _stage3Background = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Backgrounds/Stage3_Background");
 
             if (_stage4Background == null)
-                _stage4Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage4_Background.png");
-#endif
+                _stage4Background = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Backgrounds/Stage4_Background");
         }
 
 #if UNITY_EDITOR
         public void AutoAssignEditorSprites()
         {
-            _stage1Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage1_Background.png");
-            _stage2Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage2_Background.png");
-            _stage3Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage3_Background.png");
-            _stage4Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Backgrounds/Stage4_Background.png");
+            _stage1Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Sprites/Backgrounds/Stage1_Background.png");
+            _stage2Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Sprites/Backgrounds/Stage2_Background.png");
+            _stage3Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Sprites/Backgrounds/Stage3_Background.png");
+            _stage4Background = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Resources/Sprites/Backgrounds/Stage4_Background.png");
             UnityEditor.EditorUtility.SetDirty(this);
         }
 #endif

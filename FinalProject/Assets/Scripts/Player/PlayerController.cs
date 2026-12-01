@@ -93,16 +93,14 @@ namespace FallingDodger.Player
 
         private void LoadShipSprites()
         {
-#if UNITY_EDITOR
             if (_shipBlue == null)
-                _shipBlue = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue.png");
+                _shipBlue = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/playerShip1_blue");
             if (_shipGreen == null)
-                _shipGreen = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_green.png");
+                _shipGreen = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/playerShip1_green");
             if (_shipOrange == null)
-                _shipOrange = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_orange.png");
+                _shipOrange = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/playerShip1_orange");
             if (_shipRed == null)
-                _shipRed = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_red.png");
-#endif
+                _shipRed = FallingDodger.Utils.ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/playerShip1_red");
         }
 
         /// <summary>
@@ -134,13 +132,11 @@ namespace FallingDodger.Player
                     break;
             }
 
-#if UNITY_EDITOR
             if (target == null)
             {
-                string path = $"Assets/Sprites/Kenney_SpaceShooter/PNG/playerShip1_{colorName.ToLower()}.png";
-                target = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                string path = $"Sprites/Kenney_SpaceShooter/PNG/playerShip1_{colorName.ToLower()}";
+                target = FallingDodger.Utils.ResourceAssetLoader.LoadSprite(path);
             }
-#endif
             if (target != null)
             {
                 _spriteRenderer.sprite = target;

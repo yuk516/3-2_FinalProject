@@ -124,7 +124,12 @@
   - Game Feel & Juiciness: 전 버튼 호버 리프트·글로우·사이드바·클릭 눌림 피드백, 모달 팝인 이징 애니메이션, 피격 시 붉은 화면 가장자리 비네트 + HP 흔들림, 골드 획득 펄스, 상점 강화 성공 카드 플래시
   - 4px/8px 그리드 정렬 및 드롭섀도우 타이포그래피로 우주 배경 위 텍스트 가독성 극대화
   - 인게임 HUD 세그먼트 체력/실드 블록, 상점/타이틀 스탯 레벨 세그먼트 바, 옵션 커스텀 글로우 슬라이더 구축
-- [ ] 최종 Standalone 실행 파일(.exe) 빌드 및 제출 준비
+- [x] **빌드 호환성 전환, 미사용 에셋 최적화 & 런타임 프로파일링 완료**:
+  - `ResourceAssetLoader.cs` 구축 및 11개 핵심 스크립트의 에디터 전용 `AssetDatabase` 호출을 100% 빌드 호환 `Resources.Load`(+ 캐싱/Multiple 폴백)로 전환
+  - 실사용 64개 에셋(+ `.meta` GUID 보존)만 `Assets/Resources/`로 안전 이관, GUID 전수 교차검증 후 미사용 Kenney 에셋 **3,229개 파일 제거** (`Assets` 총 파일 수 3,453개 → 236개로 약 93% 경량화)
+  - `MainScene.unity` GUID 100% 무결성 및 `EditorBuildSettings` 0번 씬 등록 검증 완료
+  - 런타임 GC 최적화 (`InGameHUD` 매 프레임 `new GUIStyle` 할당 제거 → 재사용 캐싱, 보스전 `FindAnyObjectByType` 반복 탐색 캐싱)
+- [ ] 최종 Standalone 실행 파일(.exe) 빌드 및 GitHub Public 제출 준비
 
 ---
 

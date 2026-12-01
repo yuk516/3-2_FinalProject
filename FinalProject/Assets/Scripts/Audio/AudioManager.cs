@@ -182,46 +182,42 @@ namespace FallingDodger.Audio
             SaveVolumeSettings();
         }
 
-        #region BGM & SFX 자동 로드 및 재생
+        #region BGM & SFX 자동 로드 및 재생 (빌드 완전 호환 Resources 기반)
         private void LoadAllSFXClips()
         {
-#if UNITY_EDITOR
             if (_mainBgmClip == null)
             {
-                _mainBgmClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/BGM/Mesmerizing Galaxy Loop.mp3");
+                _mainBgmClip = FallingDodger.Utils.ResourceAssetLoader.LoadAudioClip("Audio/BGM/Mesmerizing Galaxy Loop");
             }
-#endif
 
-            RegisterClip(SFXType.PlayerHit, "Assets/Audio/SFX/sfx_player_hit.ogg");
-            RegisterClip(SFXType.PlayerShieldHit, "Assets/Audio/SFX/sfx_player_shield_hit.ogg");
-            RegisterClip(SFXType.PlayerShieldBreak, "Assets/Audio/SFX/sfx_player_shield_break.ogg");
-            RegisterClip(SFXType.PlayerExplosion, "Assets/Audio/SFX/sfx_player_explosion.ogg");
+            RegisterClip(SFXType.PlayerHit, "Audio/SFX/sfx_player_hit");
+            RegisterClip(SFXType.PlayerShieldHit, "Audio/SFX/sfx_player_shield_hit");
+            RegisterClip(SFXType.PlayerShieldBreak, "Audio/SFX/sfx_player_shield_break");
+            RegisterClip(SFXType.PlayerExplosion, "Audio/SFX/sfx_player_explosion");
 
-            RegisterClip(SFXType.BossWarning, "Assets/Audio/SFX/sfx_boss_warning.ogg");
-            RegisterClip(SFXType.BossBeam, "Assets/Audio/SFX/sfx_boss_beam.ogg");
-            RegisterClip(SFXType.BossExplosion, "Assets/Audio/SFX/sfx_boss_explosion.ogg");
-            RegisterClip(SFXType.HazardPulse, "Assets/Audio/SFX/sfx_hazard_pulse.ogg");
+            RegisterClip(SFXType.BossWarning, "Audio/SFX/sfx_boss_warning");
+            RegisterClip(SFXType.BossBeam, "Audio/SFX/sfx_boss_beam");
+            RegisterClip(SFXType.BossExplosion, "Audio/SFX/sfx_boss_explosion");
+            RegisterClip(SFXType.HazardPulse, "Audio/SFX/sfx_hazard_pulse");
 
-            RegisterClip(SFXType.GoldPickup, "Assets/Audio/SFX/sfx_gold_pickup.ogg");
-            RegisterClip(SFXType.RadioBeep, "Assets/Audio/SFX/sfx_radio_beep.ogg");
+            RegisterClip(SFXType.GoldPickup, "Audio/SFX/sfx_gold_pickup");
+            RegisterClip(SFXType.RadioBeep, "Audio/SFX/sfx_radio_beep");
 
-            RegisterClip(SFXType.UIClick, "Assets/Audio/SFX/sfx_ui_click.ogg");
-            RegisterClip(SFXType.UIModalOpen, "Assets/Audio/SFX/sfx_ui_modal_open.ogg");
-            RegisterClip(SFXType.UIModalClose, "Assets/Audio/SFX/sfx_ui_modal_close.ogg");
-            RegisterClip(SFXType.UIUpgradeSuccess, "Assets/Audio/SFX/sfx_ui_upgrade_success.ogg");
-            RegisterClip(SFXType.UIUpgradeError, "Assets/Audio/SFX/sfx_ui_upgrade_error.ogg");
-            RegisterClip(SFXType.GameOver, "Assets/Audio/SFX/sfx_game_over.ogg");
+            RegisterClip(SFXType.UIClick, "Audio/SFX/sfx_ui_click");
+            RegisterClip(SFXType.UIModalOpen, "Audio/SFX/sfx_ui_modal_open");
+            RegisterClip(SFXType.UIModalClose, "Audio/SFX/sfx_ui_modal_close");
+            RegisterClip(SFXType.UIUpgradeSuccess, "Audio/SFX/sfx_ui_upgrade_success");
+            RegisterClip(SFXType.UIUpgradeError, "Audio/SFX/sfx_ui_upgrade_error");
+            RegisterClip(SFXType.GameOver, "Audio/SFX/sfx_game_over");
         }
 
-        private void RegisterClip(SFXType type, string assetPath)
+        private void RegisterClip(SFXType type, string resourcePath)
         {
-#if UNITY_EDITOR
-            AudioClip clip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(assetPath);
+            AudioClip clip = FallingDodger.Utils.ResourceAssetLoader.LoadAudioClip(resourcePath);
             if (clip != null)
             {
                 _sfxClips[type] = clip;
             }
-#endif
         }
 
         /// <summary>

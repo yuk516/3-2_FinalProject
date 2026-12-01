@@ -54,33 +54,13 @@ namespace FallingDodger.Hazards
 
         private void LoadSprites()
         {
-#if UNITY_EDITOR
             if (_generatorSprite == null)
-                _generatorSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Parts/engine5.png")
-                                   ?? LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Parts/turretBase_small.png");
-#endif
-            // 주의: Kenney laserRed02.png는 9x37px로 매우 작아 스케일링 시 얇고 짧아 화면에 잘 보이지 않음.
-            // 전장 최상단~최하단을 꽉 채우는 고시인성 풀스크린 레이저 격벽을 위해 전용 프로시저럴 네온 빔 텍스처(1x1 유닛) 사용.
+                _generatorSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Parts/engine5")
+                                   ?? ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Parts/turretBase_small");
+
+            // 전장 최상단~최하단을 꽉 채우는 고시인성 풀스크린 레이저 격벽을 위해 전용 프로시저럴 네온 빔 텍스처(1x1 유닛) 사용
             _beamSprite = CreateFallbackBeamSprite();
             _warningSprite = CreateFallbackWarningSprite();
-        }
-
-        private static Sprite LoadSpriteSafe(string path)
-        {
-#if UNITY_EDITOR
-            Sprite s = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
-            if (s != null) return s;
-
-            Object[] all = UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path);
-            if (all != null)
-            {
-                foreach (var obj in all)
-                {
-                    if (obj is Sprite sp) return sp;
-                }
-            }
-#endif
-            return null;
         }
 
         private static Sprite CreateFallbackBeamSprite()

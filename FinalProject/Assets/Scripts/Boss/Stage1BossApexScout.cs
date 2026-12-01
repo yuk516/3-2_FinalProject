@@ -51,22 +51,20 @@ namespace FallingDodger.Boss
 
         private void LoadSprites()
         {
-#if UNITY_EDITOR
             if (_hullSprite == null)
-                _hullSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack3.png");
+                _hullSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack3");
             if (_thrusterSprite == null)
-                _thrusterSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/fire14.png");
+                _thrusterSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/fire14");
             if (_cannonSprite == null)
-                _cannonSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed08.png");
+                _cannonSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed08");
             if (_laserBeamSprite == null)
-                _laserBeamSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed02.png");
+                _laserBeamSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed02");
             if (_energyBallSprite == null)
-                _energyBallSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed08.png");
+                _energyBallSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed08");
             if (_starBulletSprite == null)
-                _starBulletSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/star1.png");
+                _starBulletSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/star1");
             if (_meteorSprite == null)
-                _meteorSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_small1.png");
-#endif
+                _meteorSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Meteors/meteorBrown_small1");
         }
 
         private void BuildBossVisuals()
@@ -202,7 +200,7 @@ namespace FallingDodger.Boss
         /// </summary>
         private IEnumerator Pattern2_PlasmaDrillLaser()
         {
-            PlayerController player = FindAnyObjectByType<PlayerController>();
+            PlayerController player = GetPlayer();
             float targetX = player != null ? Mathf.Clamp(player.transform.position.x, -4.5f, 4.5f) : 0f;
             Vector3 gatherPos = new Vector3(targetX, 6.5f, 0f);
             float beamWidth = 2.8f;

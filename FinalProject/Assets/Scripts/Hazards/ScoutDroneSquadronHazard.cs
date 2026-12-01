@@ -56,38 +56,18 @@ namespace FallingDodger.Hazards
 
         private void LoadSprites()
         {
-#if UNITY_EDITOR
             if (_leaderHullSprite == null)
-                _leaderHullSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack2.png");
+                _leaderHullSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack2");
             if (_wingmanHullSprite == null)
-                _wingmanHullSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack1.png");
+                _wingmanHullSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Enemies/enemyBlack1");
             if (_thrusterSprite == null)
-                _thrusterSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/fire14.png")
-                                  ?? LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Effects/fire01.png");
+                _thrusterSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/fire14")
+                                  ?? ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Effects/fire01");
             if (_laserBoltSprite == null)
-                _laserBoltSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed01.png")
-                                   ?? LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed02.png");
+                _laserBoltSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed01")
+                                   ?? ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed02");
             if (_chargeCoreSprite == null)
-                _chargeCoreSprite = LoadSpriteSafe("Assets/Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed08.png");
-#endif
-        }
-
-        private static Sprite LoadSpriteSafe(string path)
-        {
-#if UNITY_EDITOR
-            Sprite s = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
-            if (s != null) return s;
-
-            Object[] all = UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path);
-            if (all != null)
-            {
-                foreach (var obj in all)
-                {
-                    if (obj is Sprite sp) return sp;
-                }
-            }
-#endif
-            return null;
+                _chargeCoreSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Lasers/laserRed08");
         }
 
         private void BuildSquadronVisuals()
