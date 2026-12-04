@@ -258,19 +258,18 @@ namespace FallingDodger.EditorTools
         [MenuItem("Tools/Falling Dodger/🗑️ 게임 저장 데이터 초기화 (Reset Save Data)", false, 20)]
         public static void ResetGameSaveData()
         {
-            PlayerPrefs.DeleteAll();
-            PlayerPrefs.Save();
+            SaveDataManager.ResetAllData();
 
             EditorUtility.DisplayDialog(
                 "초기화 완료!",
-                "게임 플레이 진행 데이터가 모두 초기화되었습니다.\n\n" +
+                "게임 플레이 진행 데이터(JSON DTO 및 PlayerPrefs)가 모두 초기화되었습니다.\n\n" +
                 "• 보유 골드: 0 G\n" +
                 "• 스탯 업그레이드 레벨: 0\n" +
                 "• 비행기 색상: 기본값(blue)\n" +
                 "• 스테이지별 별점 기록: 초기화",
                 "확인"
             );
-            Debug.Log("[GameSceneSetupEditor] PlayerPrefs 데이터 전체 초기화 완료!");
+            Debug.Log("[GameSceneSetupEditor] 게임 저장 데이터(JSON DTO + PlayerPrefs) 전체 초기화 완료!");
         }
     }
 }

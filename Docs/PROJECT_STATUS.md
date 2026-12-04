@@ -130,6 +130,24 @@
   - `MainScene.unity` GUID 100% 무결성 및 `EditorBuildSettings` 0번 씬 등록 검증 완료
   - 런타임 GC 최적화 (`InGameHUD` 매 프레임 `new GUIStyle` 할당 제거 → 재사용 캐싱, 보스전 `FindAnyObjectByType` 반복 탐색 캐싱)
 - [ ] 최종 Standalone 실행 파일(.exe) 빌드 및 GitHub Public 제출 준비
+- [ ] **[상시 유지 규칙 — 제출 D-11]**
+  - 게임 내용/코드 수정 시마다 [Docs/기말프로젝트_최종보고서_육윤재.docx](Docs/기말프로젝트_최종보고서_육윤재.docx) (꾸밈 없는 기본 양식, A4 2장 이내 유지)에 변경 내역 상시 동기화
+  - 향후 유저가 업로드하는 **수업자료** 중 프로젝트 코드·활동에 적용 가능한 개념/패턴이 있으면 코드 또는 보고서(2·3·5번 항목)에 즉시 반영
+  - *(완료)* 1차 수업자료 4종(7주차 중간고사 복습, 아레나 04·05·06) 검토 및 실코드 반영 완료:
+    - 아레나 05: `SaveDataDto.cs` (`GameSaveDataDto` + `SaveDataManager`, `JsonUtility` JSON 파일 저장/로드, `ValidateAndSanitize`, 기존 `PlayerPrefs` 1회 이관)
+    - 아레나 06: `StagePatternSpawner.cs` + `ObstacleBase.cs` + `FallingObstacle.cs` 일반 낙하 운석 40개 사전 생성 오브젝트 풀링 적용
+    - 아레나 04: `GameManager.cs` / `StageBackgroundManager.cs` 중복 구독 방지(`-=` 후 `+=`) 및 `OnDestroy` 구독 해제 완비, 기체 변경 시 즉시 `ApplyToPlayer()` 반영
+    - **기체 전용 패시브 3단계 강화 & 개발자/플레이 모드 전환 완료**:
+      - OPTIONS 내 `개발자 모드(기본값)` ↔ `플레이 모드` 토글 구현 (`SaveDataDto.isDeveloperMode` 저장)
+      - 플레이 모드: `[Space/1/Enter]` 보스 스킵 비활성화, 2~4단계 스테이지 순차 클리어 해금, 초록(1단계)·주황(2단계)·빨강(3단계) 기체 클리어 해금 및 미해금 기체 자동 폴백
+      - 격납고(HANGAR): 4종 기체 전용 패시브 3단계 업그레이드(300G→600G→1000G: 골드 서지 / 나노 아머 / 오버드라이브 / 위상 왜곡 코어) 및 세그먼트 레벨 바·타이틀 상태창 색상 보너스 표기 연동
+    - **전 스테이지 배경 리터치 & 카메라 화각 동적 맞춤 완료**: 1~4단계 워터마크 제거·3단계 신규 심홍-청색 성운 적용·`StageBackgroundManager.FitBackgroundToCamera()`(1.06배 마진 실시간 동기화) 적용
+    - **완성도·리팩토링·제출 준비 4종 일괄 완료**:
+      - 손맛/공정성: `DODGE!` 빨간 반투명 부유 텍스트 + 0.25초 회피 유예 무적, 반투명 원형 실드 막, 사망 파편 폭발 연출(0.65초 후 게임오버), 필드 골드 코인(`GoldCoinPickup.cs`), 콕핏 중심 소형 히트박스(`CircleCollider2D r=0.28`)
+      - 리팩토링/최적화: `InGameHUD.cs` 5분할 `partial class` 책임 분리, 1·4단계 보스 유도/추격 투사체 `FindAnyObjectByType` 제거(타깃 참조 주입)
+      - 기본 실행 모드: 정식 `플레이 모드(isDeveloperMode = false)` 기본값 전환 (OPTIONS에서 개발자 모드 전환 지원)
+      - 루트 `README.md` 작성 완료 (실행법, 조작법, 플레이/개발자 모드 안내, 아키텍처, 라이선스)
+    - 보고서(`Docs/기말프로젝트_최종보고서_육윤재.docx`) 1·2·3·5번 항목 최신화 완료
 
 ---
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 #if ENABLE_INPUT_SYSTEM
@@ -59,11 +60,13 @@ namespace FallingDodger.Core
         // 보스전 상태 관리
         private bool _isBossPhase = false;
         private BossBase _currentBoss;
+        private Coroutine _gameOverDelayCoroutine;
 
         // 이벤트
         public event Action<GameState> OnGameStateChanged;
         public event Action<float> OnSurvivalTimeChanged;
         public event Action<int> OnGoldChanged;
+        public event Action<int> OnBonusGoldEarned;
         public event Action<int> OnStageChanged;
 
         public GameState CurrentState => _currentState;
@@ -76,6 +79,39 @@ namespace FallingDodger.Core
         public bool IsNewStarRecord => _isNewStarRecord;
         public bool IsBossPhase => _isBossPhase;
         public BossBase CurrentBoss => _currentBoss;
+        public bool IsDeveloperMode => SaveDataManager.IsDeveloperMode;
+
+        public void SetDeveloperMode(bool isDeveloperMode)
+        {
+            SaveDataManager.IsDeveloperMode = isDeveloperMode;
+            if (isDeveloperMode)
+            {
+                _currentGold = Mathf.Min(_currentGold + 50000, 999999);
+                SaveDataManager.Data.gold = _currentGold;
+                SaveDataManager.Save();
+                OnGoldChanged?.Invoke(_currentGold);
+            }
+            else
+            {
+                if (!IsStageUnlocked(_currentStage))
+                {
+                    _currentStage = 1;
+                }
+                if (UpgradeManager.Instance != null)
+                {
+                    UpgradeManager.Instance.EnsureEquippedShipUnlocked(this);
+                }
+            }
+            Debug.Log($"[GameManager] 게임 모드 전환: {(isDeveloperMode ? "개발자 모드 (DEV MODE)" : "플레이 모드 (PLAY MODE)")}");
+        }
+
+        public bool IsStageUnlocked(int stageNumber)
+        {
+            int clamped = Mathf.Clamp(stageNumber, 1, 4);
+            if (clamped <= 1) return true;
+            if (IsDeveloperMode) return true;
+            return GetBestStars(clamped - 1) >= 1;
+        }
 
         private void Awake()
         {
@@ -99,8 +135,24 @@ namespace FallingDodger.Core
                 audioObj.AddComponent<FallingDodger.Audio.AudioManager>();
             }
 
-            // 골드 데이터 로드
-            _currentGold = PlayerPrefs.GetInt("Player_Gold", 0);
+            // DTO JSON 저장 데이터에서 골드 로드
+            _currentGold = SaveDataManager.Data.gold;
+        }
+
+        private void OnDestroy()
+        {
+            if (_playerStats != null)
+            {
+                _playerStats.OnPlayerDied -= HandlePlayerDied;
+            }
+            if (_currentBoss != null)
+            {
+                _currentBoss.OnBossDefeated -= HandleBossDefeated;
+            }
+            if (Instance == this)
+            {
+                Instance = null;
+            }
         }
 
         private void Start()
@@ -122,6 +174,7 @@ namespace FallingDodger.Core
                 _playerStats = FindAnyObjectByType<PlayerStats>();
                 if (_playerStats != null)
                 {
+                    _playerStats.OnPlayerDied -= HandlePlayerDied;
                     _playerStats.OnPlayerDied += HandlePlayerDied;
                 }
             }
@@ -216,35 +269,39 @@ namespace FallingDodger.Core
                 }
             }
 
-            // [디버그/테스트 단축키] 스페이스바(Space) 또는 넘버패드 1(Keypad1/Alpha1/Enter) 누를 시 30초 대기 없이 즉시 보스전 진입
-            bool bossTestPressed = false;
+            // [개발자 모드 전용 단축키] 개발자 모드에서만 스페이스바/1/Enter로 30초 대기 없이 즉시 보스전 진입
+            // 플레이 모드(PLAY MODE)에서는 보스 스킵 단축키가 완전히 비활성화됩니다.
+            if (IsDeveloperMode)
+            {
+                bool bossTestPressed = false;
 #if ENABLE_INPUT_SYSTEM
-            if (keyboard != null && (keyboard.spaceKey.wasPressedThisFrame ||
-                                     keyboard.numpad1Key.wasPressedThisFrame ||
-                                     keyboard.digit1Key.wasPressedThisFrame ||
-                                     keyboard.numpadEnterKey.wasPressedThisFrame))
-            {
-                bossTestPressed = true;
-            }
-#endif
-            if (!bossTestPressed)
-            {
-                try
+                if (keyboard != null && (keyboard.spaceKey.wasPressedThisFrame ||
+                                         keyboard.numpad1Key.wasPressedThisFrame ||
+                                         keyboard.digit1Key.wasPressedThisFrame ||
+                                         keyboard.numpadEnterKey.wasPressedThisFrame))
                 {
-                    if (Input.GetKeyDown(KeyCode.Space) ||
-                        Input.GetKeyDown(KeyCode.Keypad1) ||
-                        Input.GetKeyDown(KeyCode.Alpha1) ||
-                        Input.GetKeyDown(KeyCode.KeypadEnter))
-                    {
-                        bossTestPressed = true;
-                    }
+                    bossTestPressed = true;
                 }
-                catch { }
-            }
-            if (bossTestPressed && _currentState == GameState.Playing && !_isBossPhase)
-            {
-                _survivalTime = _stageClearTime;
-                StartBossPhase();
+#endif
+                if (!bossTestPressed)
+                {
+                    try
+                    {
+                        if (Input.GetKeyDown(KeyCode.Space) ||
+                            Input.GetKeyDown(KeyCode.Keypad1) ||
+                            Input.GetKeyDown(KeyCode.Alpha1) ||
+                            Input.GetKeyDown(KeyCode.KeypadEnter))
+                        {
+                            bossTestPressed = true;
+                        }
+                    }
+                    catch { }
+                }
+                if (bossTestPressed && _currentState == GameState.Playing && !_isBossPhase)
+                {
+                    _survivalTime = _stageClearTime;
+                    StartBossPhase();
+                }
             }
         }
 
@@ -268,6 +325,7 @@ namespace FallingDodger.Core
 
         public void GoToTitle()
         {
+            CancelGameOverDelay();
             Time.timeScale = 1f;
             _currentState = GameState.Title;
             StopBossIfActive();
@@ -281,6 +339,7 @@ namespace FallingDodger.Core
 
             if (UpgradeManager.Instance != null)
             {
+                UpgradeManager.Instance.EnsureEquippedShipUnlocked(this);
                 UpgradeManager.Instance.ApplyToPlayer();
                 UpgradeManager.Instance.ApplyShipVisual();
             }
@@ -305,8 +364,11 @@ namespace FallingDodger.Core
 
         public void OpenBriefing(int stageNumber)
         {
+            int clamped = Mathf.Clamp(stageNumber, 1, 4);
+            if (!IsStageUnlocked(clamped)) return;
+
             Time.timeScale = 1f;
-            _currentStage = Mathf.Clamp(stageNumber, 1, 4);
+            _currentStage = clamped;
             _currentState = GameState.Briefing;
             StopBossIfActive();
             if (_spawner != null)
@@ -355,8 +417,12 @@ namespace FallingDodger.Core
 
         public void StartStage(int stageNumber)
         {
+            int clamped = Mathf.Clamp(stageNumber, 1, 4);
+            if (!IsStageUnlocked(clamped)) return;
+
+            CancelGameOverDelay();
             Time.timeScale = 1f;
-            _currentStage = Mathf.Clamp(stageNumber, 1, 4);
+            _currentStage = clamped;
             _survivalTime = 0f;
             _goldTimer = 0f;
             _currentState = GameState.Playing;
@@ -366,6 +432,7 @@ namespace FallingDodger.Core
 
             if (UpgradeManager.Instance != null)
             {
+                UpgradeManager.Instance.EnsureEquippedShipUnlocked(this);
                 UpgradeManager.Instance.ApplyToPlayer();
                 UpgradeManager.Instance.ApplyShipVisual();
             }
@@ -388,13 +455,17 @@ namespace FallingDodger.Core
             int finalAmount = Mathf.RoundToInt(amount * mult);
             _currentGold += finalAmount;
 
-            PlayerPrefs.SetInt("Player_Gold", _currentGold);
-            PlayerPrefs.Save();
+            SaveDataManager.Data.gold = _currentGold;
+            SaveDataManager.Save();
 
-            // 보너스 및 대량 골드 획득 시 맑은 골드 획득음 재생
-            if (amount > 1 && FallingDodger.Audio.AudioManager.Instance != null)
+            // 보너스 및 대량 골드 획득 시 맑은 골드 획득음 재생 및 보너스 이벤트 발행
+            if (amount > 1)
             {
-                FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.GoldPickup);
+                if (FallingDodger.Audio.AudioManager.Instance != null)
+                {
+                    FallingDodger.Audio.AudioManager.Instance.PlaySFX(FallingDodger.Audio.SFXType.GoldPickup);
+                }
+                OnBonusGoldEarned?.Invoke(finalAmount);
             }
 
             OnGoldChanged?.Invoke(_currentGold);
@@ -405,8 +476,8 @@ namespace FallingDodger.Core
             if (_currentGold < amount) return false;
 
             _currentGold -= amount;
-            PlayerPrefs.SetInt("Player_Gold", _currentGold);
-            PlayerPrefs.Save();
+            SaveDataManager.Data.gold = _currentGold;
+            SaveDataManager.Save();
 
             OnGoldChanged?.Invoke(_currentGold);
             return true;
@@ -467,6 +538,7 @@ namespace FallingDodger.Core
 
             if (_currentBoss != null)
             {
+                _currentBoss.OnBossDefeated -= HandleBossDefeated;
                 _currentBoss.OnBossDefeated += HandleBossDefeated;
             }
         }
@@ -498,6 +570,7 @@ namespace FallingDodger.Core
         {
             if (_currentBoss != null)
             {
+                _currentBoss.OnBossDefeated -= HandleBossDefeated;
                 _currentBoss.StopBoss();
                 _currentBoss = null;
             }
@@ -527,9 +600,8 @@ namespace FallingDodger.Core
             int hp = _playerStats != null ? _playerStats.CurrentHealth : 1;
             _lastEarnedStars = Mathf.Clamp(hp, 1, 3);
 
-            // 2. 이전에 해당 스테이지에서 획득했던 최고 별점 기록 확인
-            string key = $"Stage_{_currentStage}_Stars";
-            int prevBestStars = PlayerPrefs.GetInt(key, 0);
+            // 2. 이전에 해당 스테이지에서 획득했던 최고 별점 기록 확인 (DTO JSON)
+            int prevBestStars = SaveDataManager.GetStageBestStars(_currentStage);
 
             _lastAwardedGold = 0;
             _isNewStarRecord = false;
@@ -541,8 +613,7 @@ namespace FallingDodger.Core
                 _lastAwardedGold = newStarsCount * _goldPerNewStar;
                 _isNewStarRecord = true;
 
-                PlayerPrefs.SetInt(key, _lastEarnedStars);
-                PlayerPrefs.Save();
+                SaveDataManager.SetStageBestStars(_currentStage, _lastEarnedStars);
 
                 AddGold(_lastAwardedGold);
                 Debug.Log($"[GameManager] 별점 최고 기록 경신! 별 {_lastEarnedStars}개 달성! 신규 별 {newStarsCount}개 보너스 +{_lastAwardedGold}G");
@@ -555,13 +626,37 @@ namespace FallingDodger.Core
             OnGameStateChanged?.Invoke(_currentState);
         }
 
+        private void CancelGameOverDelay()
+        {
+            if (_gameOverDelayCoroutine != null)
+            {
+                StopCoroutine(_gameOverDelayCoroutine);
+                _gameOverDelayCoroutine = null;
+            }
+        }
+
         private void HandlePlayerDied()
         {
+            if (_currentState != GameState.Playing) return;
+
             Time.timeScale = 1f;
+            if (_spawner != null) _spawner.StopSpawning();
+            CancelGameOverDelay();
+            _gameOverDelayCoroutine = StartCoroutine(GameOverDelayRoutine());
+        }
+
+        /// <summary>
+        /// 플레이어 폭발 연출(0.65초)을 보여준 뒤 게임오버 화면으로 자연스럽게 전환
+        /// </summary>
+        private IEnumerator GameOverDelayRoutine()
+        {
+            yield return new WaitForSecondsRealtime(0.65f);
+            _gameOverDelayCoroutine = null;
+
+            if (_currentState != GameState.Playing) yield break;
+
             _currentState = GameState.GameOver;
             StopBossIfActive();
-            if (_spawner != null) _spawner.StopSpawning();
-
             OnGameStateChanged?.Invoke(_currentState);
             Debug.Log("[GameManager] 게임 오버!");
         }
@@ -585,16 +680,15 @@ namespace FallingDodger.Core
 
         public int GetBestStars(int stage)
         {
-            return PlayerPrefs.GetInt($"Stage_{stage}_Stars", 0);
+            return SaveDataManager.GetStageBestStars(stage);
         }
 
         /// <summary>
-        /// 게임 진행 데이터 전체 초기화 (골드, 업그레이드 레벨, 비행기 색상, 스테이지 별점)
+        /// 게임 진행 데이터 전체 초기화 (JSON DTO 파일 + PlayerPrefs 모두 초기화)
         /// </summary>
         public void ResetAllGameData()
         {
-            PlayerPrefs.DeleteAll();
-            PlayerPrefs.Save();
+            SaveDataManager.ResetAllData();
 
             _currentGold = 0;
             _lastEarnedStars = 0;
@@ -604,11 +698,17 @@ namespace FallingDodger.Core
 
             if (UpgradeManager.Instance != null)
             {
+                UpgradeManager.Instance.EnsureEquippedShipUnlocked(this);
                 UpgradeManager.Instance.ApplyToPlayer();
                 UpgradeManager.Instance.ApplyShipVisual();
             }
 
-            Debug.Log("[GameManager] 게임 저장 데이터가 성공적으로 초기화되었습니다!");
+            if (FallingDodger.Audio.AudioManager.Instance != null)
+            {
+                FallingDodger.Audio.AudioManager.Instance.LoadVolumeSettings();
+            }
+
+            Debug.Log("[GameManager] 게임 저장 데이터(JSON DTO + PlayerPrefs)가 성공적으로 초기화되었습니다!");
         }
 
         private void ResetPlayer(bool isActive)

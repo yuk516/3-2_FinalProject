@@ -15,6 +15,10 @@ namespace FallingDodger.Core
         [SerializeField] private Sprite _stage4Background;
 
         private SpriteRenderer _backgroundRenderer;
+        private Camera _cachedMainCamera;
+
+        // 카메라 뷰포트 대비 6% 여유 마진 (일러스트 전체 약 94% 구도 보존 + 보스 줌인/줌아웃·진동 시 빈틈 0%)
+        private const float CAMERA_OVERFILL_MARGIN = 1.06f;
 
         private void Awake()
         {
@@ -26,6 +30,8 @@ namespace FallingDodger.Core
         {
             if (GameManager.Instance != null)
             {
+                GameManager.Instance.OnStageChanged -= UpdateStageBackground;
+                GameManager.Instance.OnGameStateChanged -= HandleGameStateChanged;
                 GameManager.Instance.OnStageChanged += UpdateStageBackground;
                 GameManager.Instance.OnGameStateChanged += HandleGameStateChanged;
 
@@ -114,31 +120,44 @@ namespace FallingDodger.Core
             _backgroundRenderer.drawMode = SpriteDrawMode.Simple;
             _backgroundRenderer.sortingOrder = -10;
 
-            // 보스전 카메라 시네마틱(상단 팬업 Y=4.2 및 7.5 대형 줌아웃)에도 빈틈없이 덮도록 스케일 대폭 확장
-            float spriteHeight = sprite.rect.height / sprite.pixelsPerUnit;
-            float spriteWidth = sprite.rect.width / sprite.pixelsPerUnit;
-
-            float targetHeight = 32.0f;
-            float targetWidth = 46.0f;
-            float scaleY = targetHeight / spriteHeight;
-            float scaleX = targetWidth / spriteWidth;
-            float finalScale = Mathf.Max(scaleX, scaleY);
-
-            _backgroundRenderer.transform.localScale = new Vector3(finalScale, finalScale, 1f);
-            _backgroundRenderer.transform.position = Vector3.zero;
+            FitBackgroundToCamera();
         }
 
         private void LateUpdate()
         {
-            if (_backgroundRenderer == null) return;
+            FitBackgroundToCamera();
+        }
 
-            Camera cam = Camera.main;
-            if (cam != null)
+        /// <summary>
+        /// 현재 메인 카메라의 화각(Orthographic Size)과 위치에 맞춰 배경 크기·위치를 실시간 동기화합니다.
+        /// 일반 스테이지(Size 5.0), 보스 인트로 클로즈업(Size 4.6, Y=4.2), 보스 줌아웃(Size 7.5),
+        /// 격퇴 후 줌인 복귀(7.5 -> 5.0) 전 구간에서 배경 원본 구도를 최대한 살리면서 검은 여백을 원천 차단합니다.
+        /// </summary>
+        private void FitBackgroundToCamera()
+        {
+            if (_backgroundRenderer == null || _backgroundRenderer.sprite == null) return;
+
+            if (_cachedMainCamera == null)
             {
-                // 카메라 이동 시 배경이 카메라 위치의 50%를 부드럽게 추종하여 원근감(Parallax) 부여 및 시야 이탈 원천 차단
-                Vector3 camPos = cam.transform.position;
-                _backgroundRenderer.transform.position = new Vector3(camPos.x * 0.4f, camPos.y * 0.5f, 0f);
+                _cachedMainCamera = Camera.main;
             }
+            if (_cachedMainCamera == null) return;
+
+            Sprite sprite = _backgroundRenderer.sprite;
+            float spriteHeight = sprite.rect.height / sprite.pixelsPerUnit;
+            float spriteWidth = sprite.rect.width / sprite.pixelsPerUnit;
+            if (spriteHeight <= 0.0001f || spriteWidth <= 0.0001f) return;
+
+            float camHeight = _cachedMainCamera.orthographicSize * 2f;
+            float camWidth = camHeight * _cachedMainCamera.aspect;
+
+            float scaleY = (camHeight * CAMERA_OVERFILL_MARGIN) / spriteHeight;
+            float scaleX = (camWidth * CAMERA_OVERFILL_MARGIN) / spriteWidth;
+            float finalScale = Mathf.Max(scaleX, scaleY);
+
+            _backgroundRenderer.transform.localScale = new Vector3(finalScale, finalScale, 1f);
+            Vector3 camPos = _cachedMainCamera.transform.position;
+            _backgroundRenderer.transform.position = new Vector3(camPos.x, camPos.y, 0f);
         }
     }
 }

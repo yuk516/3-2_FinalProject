@@ -7,8 +7,8 @@ using FallingDodger.Utils;
 namespace FallingDodger.Hazards
 {
     /// <summary>
-    /// [2단계 레벨 기믹] 순항형 외계 대형 순양함 잔해 요새 (Space Debris)
-    /// - Y=0.85 고도 침투 및 X: -3.6 ~ +3.6 좌우 왕복 순항
+    /// [2단계 레벨 기믹] 플레이어 수직선상 추적형 외계 대형 순양함 잔해 요새 (Space Debris)
+    /// - Y=2.2 고도 침투 후 플레이어의 X좌표(수직선상)를 부드럽게 추적하며 압박
     /// - 묵직한 거대 전함의 무중력 표류 틸팅 연출 (Listing in Zero-G)
     /// - 노출된 융합로 코어와 트윈 중입자 레일건 포탑 장착
     /// - 3초마다 선체/코어 경고 점멸 후 하향 3방향 고에너지 플라즈마 레이저탄(Neon Laser Bolts) 발사
@@ -19,16 +19,14 @@ namespace FallingDodger.Hazards
         [SerializeField] private Sprite _hullSprite;
         [SerializeField] private Sprite _turretBaseSprite;
         [SerializeField] private Sprite _cannonSprite;
-        [SerializeField] private Sprite _wingSprite;
         [SerializeField] private Sprite _scratchSprite;
         [SerializeField] private Sprite _coreGlowSprite;
         [SerializeField] private Sprite _fireSprite;
         [SerializeField] private Sprite _laserBoltSprite;
 
         [Header("동작 파라미터")]
-        [SerializeField] private float _targetY = 0.85f;
-        [SerializeField] private float _swayRange = 3.6f;
-        [SerializeField] private float _swaySpeed = 0.9f;
+        [SerializeField] private float _targetY = 2.2f;
+        [SerializeField] private float _trackSpeed = 3.4f;
         [SerializeField] private float _lifeDuration = 12.5f;
 
         private GameObject _visualObj;
@@ -37,6 +35,7 @@ namespace FallingDodger.Hazards
         private Transform _fire1Transform;
         private Transform _fire2Transform;
         private CircleCollider2D _collider;
+        private PlayerController _cachedPlayer;
         private bool _isExiting = false;
 
         private void Awake()
@@ -52,6 +51,7 @@ namespace FallingDodger.Hazards
 
         private void Start()
         {
+            _cachedPlayer = FindAnyObjectByType<PlayerController>();
             StartCoroutine(DebrisLifecycleRoutine());
             StartCoroutine(PlasmaBurstRoutine());
         }
@@ -64,8 +64,6 @@ namespace FallingDodger.Hazards
                 _turretBaseSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Parts/turretBase_big");
             if (_cannonSprite == null)
                 _cannonSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Parts/gun09");
-            if (_wingSprite == null)
-                _wingSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Parts/wingRed_4");
             if (_scratchSprite == null)
                 _scratchSprite = ResourceAssetLoader.LoadSprite("Sprites/Kenney_SpaceShooter/PNG/Parts/scratch2");
             if (_coreGlowSprite == null)
@@ -131,21 +129,7 @@ namespace FallingDodger.Hazards
                 gunSrR.color = new Color(0.85f, 0.85f, 0.9f);
             }
 
-            // 4. 측면 파열된 잔해 장갑 날개 (Severed Armor Wing)
-            if (_wingSprite != null)
-            {
-                GameObject wing = new GameObject("SeveredWing");
-                wing.transform.SetParent(_visualObj.transform, false);
-                wing.transform.localPosition = new Vector3(-1.35f, 0.25f, 0f);
-                wing.transform.localScale = Vector3.one * 1.3f;
-                wing.transform.localRotation = Quaternion.Euler(0, 0, 32f);
-                SpriteRenderer wingSr = wing.AddComponent<SpriteRenderer>();
-                wingSr.sprite = _wingSprite;
-                wingSr.sortingOrder = 5;
-                wingSr.color = new Color(0.55f, 0.35f, 0.35f, 0.95f); // 그을린 장갑판
-            }
-
-            // 5. 선체 균열 스크래치 데칼
+            // 4. 선체 균열 스크래치 데칼
             if (_scratchSprite != null)
             {
                 GameObject scratch = new GameObject("HullFracture");
@@ -232,7 +216,7 @@ namespace FallingDodger.Hazards
             Vector3 targetPos = new Vector3(0f, _targetY, 0f);
             transform.position = startPos;
 
-            // 1. 침투 고도(Y=0.85)로 진입 (2.0초)
+            // 1. 침투 고도(Y=2.2)로 진입 (2.0초)
             float elapsed = 0f;
             float enterDuration = 2.0f;
             while (elapsed < enterDuration)
@@ -243,27 +227,40 @@ namespace FallingDodger.Hazards
                 yield return null;
             }
 
-            // 2. 좌우 왕복 순항 (X: -3.6 ~ +3.6)
+            // 2. 플레이어 수직선상(X좌표) 실시간 추적 순항 (난이도 압박 강화)
             float stayElapsed = 0f;
+            float currentX = transform.position.x;
             while (stayElapsed < _lifeDuration && !_isExiting)
             {
                 stayElapsed += Time.deltaTime;
-                float currentX = Mathf.Sin(stayElapsed * _swaySpeed) * _swayRange;
-                float bobY = _targetY + Mathf.Sin(Time.time * 2.5f) * 0.35f;
 
+                if (_cachedPlayer == null)
+                {
+                    _cachedPlayer = FindAnyObjectByType<PlayerController>();
+                }
+
+                if (_cachedPlayer != null)
+                {
+                    Bounds2D bounds = ScreenBounds.GetWorldBounds();
+                    float targetX = Mathf.Clamp(_cachedPlayer.transform.position.x, bounds.MinX + 1.2f, bounds.MaxX - 1.2f);
+                    currentX = Mathf.MoveTowards(currentX, targetX, _trackSpeed * Time.deltaTime);
+                }
+
+                float bobY = _targetY + Mathf.Sin(Time.time * 2.5f) * 0.25f;
                 transform.position = new Vector3(currentX, bobY, 0f);
                 yield return null;
             }
 
-            // 3. 화면 하단으로 퇴장 (1.8초)
+            // 3. 상단 심우주로 이탈 (추적 중 급강하 억까 방지, 1.6초)
             _isExiting = true;
             elapsed = 0f;
             Vector3 exitStart = transform.position;
-            Vector3 exitTarget = new Vector3(transform.position.x, -8.5f, 0f);
-            while (elapsed < 1.8f)
+            Vector3 exitTarget = new Vector3(transform.position.x, 8.5f, 0f);
+            while (elapsed < 1.6f)
             {
                 elapsed += Time.deltaTime;
-                transform.position = Vector3.Lerp(exitStart, exitTarget, elapsed / 1.8f);
+                float t = Mathf.SmoothStep(0f, 1f, elapsed / 1.6f);
+                transform.position = Vector3.Lerp(exitStart, exitTarget, t);
                 yield return null;
             }
 

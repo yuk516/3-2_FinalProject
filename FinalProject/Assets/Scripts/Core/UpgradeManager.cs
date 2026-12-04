@@ -54,7 +54,7 @@ namespace FallingDodger.Core
         #region 스탯 레벨 및 수치 계산
         public int GetLevel(UpgradeType type)
         {
-            return PlayerPrefs.GetInt(PREF_UPGRADE_PREFIX + type.ToString(), 0);
+            return SaveDataManager.GetUpgradeLevel(type);
         }
 
         public int GetMaxLevel(UpgradeType type)
@@ -192,9 +192,8 @@ namespace FallingDodger.Core
             // 골드 차감
             gm.SpendGold(cost);
 
-            // 레벨 상승 및 저장
-            PlayerPrefs.SetInt(PREF_UPGRADE_PREFIX + type.ToString(), lv + 1);
-            PlayerPrefs.Save();
+            // 레벨 상승 및 DTO JSON 저장
+            SaveDataManager.SetUpgradeLevel(type, lv + 1);
 
             // 플레이어 스탯 실시간 갱신
             ApplyToPlayer();
@@ -203,29 +202,174 @@ namespace FallingDodger.Core
             return true;
         }
 
-        #region 캐릭터 고유 패시브 보너스 수치
+        #region 캐릭터 해금, 고유 패시브 및 전용 패시브 3단계 강화
+        public const int MAX_SHIP_PASSIVE_LEVEL = 3;
+        private static readonly int[] SHIP_PASSIVE_COSTS = { 300, 600, 1000 };
+
+        /// <summary>
+        /// 플레이 모드 기준 기체 해금에 필요한 선행 클리어 스테이지 번호 (0 = 기본 해금)
+        /// </summary>
+        public int GetShipUnlockStageRequirement(string shipColor)
+        {
+            if (string.IsNullOrEmpty(shipColor)) return 0;
+            switch (shipColor.ToLowerInvariant())
+            {
+                case "blue": return 0;
+                case "green": return 1;  // 1단계 클리어 시 해금
+                case "orange": return 2; // 2단계 클리어 시 해금
+                case "red": return 3;    // 3단계 클리어 시 해금
+                default: return 0;
+            }
+        }
+
+        /// <summary>
+        /// 현재 모드(개발자 모드/플레이 모드)와 스테이지 클리어 기록에 따른 기체 해금 여부
+        /// </summary>
+        public bool IsShipUnlocked(string shipColor, GameManager gm)
+        {
+            int reqStage = GetShipUnlockStageRequirement(shipColor);
+            if (reqStage <= 0) return true;
+            if (gm == null) return SaveDataManager.IsDeveloperMode || SaveDataManager.GetStageBestStars(reqStage) >= 1;
+            if (gm.IsDeveloperMode) return true;
+            return gm.GetBestStars(reqStage) >= 1;
+        }
+
+        public void EnsureEquippedShipUnlocked(GameManager gm)
+        {
+            if (!IsShipUnlocked(CurrentShipColor, gm))
+            {
+                CurrentShipColor = "blue";
+            }
+        }
+
+        public int GetShipPassiveLevel(string shipColor)
+        {
+            return SaveDataManager.GetShipPassiveLevel(shipColor);
+        }
+
+        public int GetShipPassiveUpgradeCost(string shipColor)
+        {
+            int lv = GetShipPassiveLevel(shipColor);
+            if (lv < 0 || lv >= SHIP_PASSIVE_COSTS.Length) return 0;
+            return SHIP_PASSIVE_COSTS[lv];
+        }
+
+        public bool TryUpgradeShipPassive(string shipColor, GameManager gm)
+        {
+            if (!IsShipUnlocked(shipColor, gm)) return false;
+
+            int lv = GetShipPassiveLevel(shipColor);
+            if (lv >= MAX_SHIP_PASSIVE_LEVEL) return false;
+
+            int cost = GetShipPassiveUpgradeCost(shipColor);
+            if (gm == null || gm.CurrentGold < cost) return false;
+
+            gm.SpendGold(cost);
+            SaveDataManager.SetShipPassiveLevel(shipColor, lv + 1);
+            ApplyToPlayer();
+            OnUpgradeChanged?.Invoke();
+            return true;
+        }
+
+        public string GetShipPassiveTitle(string shipColor)
+        {
+            switch ((shipColor ?? "blue").ToLowerInvariant())
+            {
+                case "green": return "나노 아머";
+                case "orange": return "오버드라이브";
+                case "red": return "위상 왜곡 코어";
+                default: return "골드 서지";
+            }
+        }
+
+        public string GetShipPassiveEffectSummary(string shipColor)
+        {
+            string key = (shipColor ?? "blue").ToLowerInvariant();
+            int lv = GetShipPassiveLevel(key);
+            switch (key)
+            {
+                case "green":
+                {
+                    int hpBonus = GetShipPassiveBonusHealth(key);
+                    float invBonus = GetShipPassiveBonusInvincibility(key);
+                    return invBonus > 0f ? $"최대 체력 +{hpBonus} / 무적 +{invBonus:F1}s" : $"최대 체력 +{hpBonus}";
+                }
+                case "orange":
+                    return $"이동속도 +{GetShipPassiveBonusSpeed(key):F1} m/s";
+                case "red":
+                    return $"회피율 +{Mathf.RoundToInt(GetShipPassiveBonusDodge(key) * 100f)}%";
+                default:
+                    return lv > 0 ? $"골드 배율 +{GetShipPassiveBonusGold(key):F1}x" : "표준 사양 (강화 시 골드↑)";
+            }
+        }
+
+        public string GetShipPassiveNextEffectText(string shipColor)
+        {
+            string key = (shipColor ?? "blue").ToLowerInvariant();
+            int lv = GetShipPassiveLevel(key);
+            if (lv >= MAX_SHIP_PASSIVE_LEVEL) return "전용 패시브 최대 강화 완료";
+
+            switch (key)
+            {
+                case "green":
+                    if (lv == 0) return "다음: 무적 시간 +0.2s";
+                    if (lv == 1) return "다음: 최대 체력 +1 추가";
+                    return "다음: 무적 시간 +0.2s 추가";
+                case "orange":
+                    if (lv == 0) return "다음: 이동속도 +0.3 m/s";
+                    if (lv == 1) return "다음: 이동속도 +0.3 m/s";
+                    return "다음: 이동속도 +0.4 m/s";
+                case "red":
+                    if (lv == 0) return "다음: 회피율 +3%";
+                    if (lv == 1) return "다음: 회피율 +3%";
+                    return "다음: 회피율 +4%";
+                default:
+                    return "다음: 골드 배율 +0.1x";
+            }
+        }
+
         public int GetShipPassiveBonusHealth(string shipColor)
         {
-            // 초록 비행기: 최대 체력 +1 칸
-            return shipColor.ToLower() == "green" ? 1 : 0;
+            if (string.IsNullOrEmpty(shipColor) || shipColor.ToLowerInvariant() != "green") return 0;
+            int lv = GetShipPassiveLevel("green");
+            // 초록 비행기: 기본 +1칸, 나노 아머 Lv.2 이상 시 추가 +1칸 (최대 +2칸)
+            return 1 + (lv >= 2 ? 1 : 0);
+        }
+
+        public float GetShipPassiveBonusInvincibility(string shipColor)
+        {
+            if (string.IsNullOrEmpty(shipColor) || shipColor.ToLowerInvariant() != "green") return 0f;
+            int lv = GetShipPassiveLevel("green");
+            // 초록 비행기 나노 아머: Lv.1~2 +0.2초, Lv.3 +0.4초
+            if (lv >= 3) return 0.4f;
+            if (lv >= 1) return 0.2f;
+            return 0f;
         }
 
         public float GetShipPassiveBonusSpeed(string shipColor)
         {
-            // 주황 비행기: 이동 속도 +1.0 m/s
-            return shipColor.ToLower() == "orange" ? 1.0f : 0f;
+            if (string.IsNullOrEmpty(shipColor) || shipColor.ToLowerInvariant() != "orange") return 0f;
+            int lv = GetShipPassiveLevel("orange");
+            // 주황 비행기: 기본 +1.0 m/s + 오버드라이브 (Lv.1 +0.3, Lv.2 +0.6, Lv.3 +1.0)
+            float extra = lv == 1 ? 0.3f : (lv == 2 ? 0.6f : (lv >= 3 ? 1.0f : 0f));
+            return 1.0f + extra;
         }
 
         public float GetShipPassiveBonusDodge(string shipColor)
         {
-            // 빨강 비행기: 기본 피격 회피율 +15% (0.15)
-            return shipColor.ToLower() == "red" ? 0.15f : 0f;
+            if (string.IsNullOrEmpty(shipColor) || shipColor.ToLowerInvariant() != "red") return 0f;
+            int lv = GetShipPassiveLevel("red");
+            // 빨강 비행기: 기본 +15% + 위상 왜곡 코어 (Lv.1 +3%, Lv.2 +6%, Lv.3 +10% -> 최대 +25%)
+            float extra = lv == 1 ? 0.03f : (lv == 2 ? 0.06f : (lv >= 3 ? 0.10f : 0f));
+            return 0.15f + extra;
         }
 
         public float GetShipPassiveBonusGold(string shipColor)
         {
-            // 파랑 비행기: 기본형 (밸런스 기준기)
-            return 0f;
+            if (string.IsNullOrEmpty(shipColor) || shipColor.ToLowerInvariant() != "blue") return 0f;
+            int lv = GetShipPassiveLevel("blue");
+            // 파랑 비행기 골드 서지: Lv.1 +0.1x, Lv.2 +0.2x, Lv.3 +0.3x
+            return lv * 0.1f;
         }
         #endregion
 
@@ -236,14 +380,14 @@ namespace FallingDodger.Core
 
             string color = CurrentShipColor;
 
-            // 기본 상점 스탯 + 캐릭터 패시브 보너스 합산
+            // 기본 상점 스탯 + 캐릭터 기본/전용 강화 패시브 보너스 합산
             int hp = _baseHealth + GetLevel(UpgradeType.MaxHealth) + GetShipPassiveBonusHealth(color);
             float spd = _baseSpeed + GetLevel(UpgradeType.MoveSpeed) * 0.8f + GetShipPassiveBonusSpeed(color);
-            float inv = _baseInvincibility + GetLevel(UpgradeType.Invincibility) * 0.3f;
+            float inv = _baseInvincibility + GetLevel(UpgradeType.Invincibility) * 0.3f + GetShipPassiveBonusInvincibility(color);
             int shd = _baseShield + GetLevel(UpgradeType.MaxShield);
 
             float shopDodge = _baseDodgeChance + (GetDodgeChanceByLevel(GetLevel(UpgradeType.DodgeChance)) / 100f);
-            float totalDodge = Mathf.Clamp(shopDodge + GetShipPassiveBonusDodge(color), 0f, 0.7f);
+            float totalDodge = Mathf.Clamp(shopDodge + GetShipPassiveBonusDodge(color), 0f, 0.75f);
 
             float gld = _baseGoldMultiplier + GetLevel(UpgradeType.GoldMultiplier) * 0.2f + GetShipPassiveBonusGold(color);
 
@@ -254,13 +398,14 @@ namespace FallingDodger.Core
         #region 비행기 색상 외형 관리
         public string CurrentShipColor
         {
-            get => PlayerPrefs.GetString(PREF_SHIP_COLOR, "blue");
+            get => SaveDataManager.Data.selectedShipColor;
             set
             {
-                PlayerPrefs.SetString(PREF_SHIP_COLOR, value);
-                PlayerPrefs.Save();
+                SaveDataManager.Data.selectedShipColor = value;
+                SaveDataManager.Save();
                 ApplyShipVisual();
-                OnShipColorChanged?.Invoke(value);
+                ApplyToPlayer();
+                OnShipColorChanged?.Invoke(SaveDataManager.Data.selectedShipColor);
             }
         }
 

@@ -462,7 +462,8 @@ namespace FallingDodger.Boss
             col.radius = 0.42f;
 
             ReverseStopAndChaseProjectile proj = projObj.AddComponent<ReverseStopAndChaseProjectile>();
-            proj.InitializeStopAndChase(stopY, riseSpeed, pauseDuration, chaseSpeed, damage: 1);
+            PlayerController cachedPlayer = GetPlayer();
+            proj.InitializeStopAndChase(stopY, riseSpeed, pauseDuration, chaseSpeed, damage: 1, targetTransform: cachedPlayer != null ? cachedPlayer.transform : null);
         }
 
         /// <summary>
@@ -597,16 +598,20 @@ namespace FallingDodger.Boss
         private SpriteRenderer _sr;
         private Transform _playerTransform;
 
-        public void InitializeStopAndChase(float stopY, float riseSpeed, float pauseDuration, float chaseSpeed, int damage = 1)
+        public void InitializeStopAndChase(float stopY, float riseSpeed, float pauseDuration, float chaseSpeed, int damage = 1, Transform targetTransform = null)
         {
             _stopY = stopY;
             _pauseDuration = pauseDuration;
             _chaseSpeed = chaseSpeed;
             _baseScale = transform.localScale;
             _sr = GetComponent<SpriteRenderer>();
+            _playerTransform = targetTransform;
 
-            var player = FindAnyObjectByType<FallingDodger.Player.PlayerController>();
-            if (player != null) _playerTransform = player.transform;
+            if (_playerTransform == null)
+            {
+                var player = FindAnyObjectByType<FallingDodger.Player.PlayerController>();
+                if (player != null) _playerTransform = player.transform;
+            }
 
             Initialize(Vector2.up, riseSpeed, damage);
         }

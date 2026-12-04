@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using FallingDodger.Player;
 using FallingDodger.Utils;
@@ -23,10 +24,54 @@ namespace FallingDodger.Obstacles
         [SerializeField] protected float _maxScale = 3.5f;
 
         protected bool _isActive = true;
+        private Action<ObstacleBase> _poolReleaseCallback;
 
+        public bool IsPooled => _poolReleaseCallback != null;
         public float Speed { get => _speed; set => _speed = value; }
         public int Damage { get => _damage; set => _damage = value; }
         public Vector2 Direction { get => _direction; set => _direction = value.normalized; }
+
+        /// <summary>
+        /// [아레나 06 오브젝트 풀링] 풀 반환 콜백 연결 (null이면 일반 Destroy 동작 유지)
+        /// </summary>
+        public void SetPoolRelease(Action<ObstacleBase> releaseCallback)
+        {
+            _poolReleaseCallback = releaseCallback;
+        }
+
+        /// <summary>
+        /// 풀에서 재사용하기 전 공통 상태(크기, 회전, 성장률, 색상)를 초기화합니다.
+        /// </summary>
+        public virtual void ResetForPool()
+        {
+            _growthRate = 0f;
+            _maxScale = 3.5f;
+            _isActive = false;
+            transform.localScale = Vector3.one;
+            transform.rotation = Quaternion.identity;
+
+            SpriteRenderer sr = GetComponent<SpriteRenderer>();
+            if (sr != null)
+            {
+                sr.color = Color.white;
+            }
+        }
+
+        /// <summary>
+        /// 풀에 소속된 오브젝트는 비활성화 후 풀로 반환하고, 일반 오브젝트는 Destroy합니다.
+        /// </summary>
+        public void ReleaseOrDestroy()
+        {
+            _isActive = false;
+            if (_poolReleaseCallback != null)
+            {
+                _poolReleaseCallback.Invoke(this);
+            }
+            else
+            {
+                Destroy(gameObject);
+            }
+        }
 
         protected virtual void Update()
         {
@@ -95,8 +140,7 @@ namespace FallingDodger.Obstacles
         /// </summary>
         protected virtual void OnOutOfBounds()
         {
-            _isActive = false;
-            Destroy(gameObject);
+            ReleaseOrDestroy();
         }
 
         /// <summary>
@@ -130,8 +174,7 @@ namespace FallingDodger.Obstacles
         /// </summary>
         protected virtual void OnHitPlayer()
         {
-            _isActive = false;
-            Destroy(gameObject);
+            ReleaseOrDestroy();
         }
     }
 }

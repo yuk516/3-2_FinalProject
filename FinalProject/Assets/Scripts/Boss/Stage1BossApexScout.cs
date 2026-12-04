@@ -409,6 +409,8 @@ namespace FallingDodger.Boss
             col.radius = 0.45f;
 
             HomingStarProjectile homing = projObj.AddComponent<HomingStarProjectile>();
+            PlayerController cachedPlayer = GetPlayer();
+            if (cachedPlayer != null) homing.SetTarget(cachedPlayer.transform);
             homing.Initialize(dir, speed, damage: 1);
         }
 
@@ -488,12 +490,23 @@ namespace FallingDodger.Boss
         private Transform _playerTransform;
         private float _elapsed = 0f;
 
+        /// <summary>
+        /// 보스가 캐싱한 플레이어 Transform을 주입해 투사체별 FindAnyObjectByType 반복 탐색을 제거합니다.
+        /// </summary>
+        public void SetTarget(Transform target)
+        {
+            _playerTransform = target;
+        }
+
         protected virtual void Start()
         {
-            var player = FindAnyObjectByType<FallingDodger.Player.PlayerController>();
-            if (player != null)
+            if (_playerTransform == null)
             {
-                _playerTransform = player.transform;
+                var player = FindAnyObjectByType<FallingDodger.Player.PlayerController>();
+                if (player != null)
+                {
+                    _playerTransform = player.transform;
+                }
             }
         }
 

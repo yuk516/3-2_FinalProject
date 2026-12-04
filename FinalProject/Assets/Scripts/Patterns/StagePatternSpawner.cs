@@ -33,10 +33,17 @@ namespace FallingDodger.Patterns
         private bool _isSpawning = false;
         private Coroutine _spawnCoroutine;
         private Coroutine _hazardCoroutine;
+        private Coroutine _coinCoroutine;
 
         // 3단계 바닥/상단 역류 고시인성 경고용 프로시저럴 스프라이트 캐시
         private static Sprite _warningLaneSprite;
         private static Sprite _warningChevronSprite;
+
+        // [아레나 06 오브젝트 풀링] 일반 낙하 운석 재사용 풀 (Instantiate/Destroy GC·CPU 스파이크 절감)
+        private const int INITIAL_OBSTACLE_POOL_SIZE = 40;
+        private readonly Queue<ObstacleBase> _obstaclePool = new Queue<ObstacleBase>();
+        private readonly HashSet<ObstacleBase> _activePooledObstacles = new HashSet<ObstacleBase>();
+        private Transform _poolContainer;
 
         public int CurrentStage
         {
@@ -65,6 +72,72 @@ namespace FallingDodger.Patterns
                     if (s != null) _meteorSprites.Add(s);
                 }
             }
+
+            InitializeObstaclePool();
+        }
+
+        private void InitializeObstaclePool()
+        {
+            if (_poolContainer == null)
+            {
+                GameObject containerObj = new GameObject("ObstaclePool");
+                containerObj.transform.SetParent(transform, false);
+                _poolContainer = containerObj.transform;
+            }
+
+            for (int i = 0; i < INITIAL_OBSTACLE_POOL_SIZE; i++)
+            {
+                ObstacleBase obs = CreatePooledObstacleShell();
+                if (obs != null)
+                {
+                    obs.gameObject.SetActive(false);
+                    _obstaclePool.Enqueue(obs);
+                }
+            }
+        }
+
+        private ObstacleBase CreatePooledObstacleShell()
+        {
+            GameObject obj;
+            if (_obstaclePrefab != null)
+            {
+                obj = Instantiate(_obstaclePrefab, _poolContainer);
+            }
+            else
+            {
+                obj = new GameObject("FallingMeteor_Pooled");
+                obj.transform.SetParent(_poolContainer, false);
+
+                SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+                sr.sortingOrder = 5;
+
+                CircleCollider2D col = obj.AddComponent<CircleCollider2D>();
+                col.isTrigger = true;
+
+                obj.AddComponent<FallingObstacle>();
+                obj.tag = "Obstacle";
+            }
+
+            ObstacleBase obs = obj.GetComponent<ObstacleBase>();
+            if (obs == null)
+            {
+                obs = obj.AddComponent<FallingObstacle>();
+            }
+            obs.SetPoolRelease(ReturnObstacleToPool);
+            obs.ResetForPool();
+            return obs;
+        }
+
+        private void ReturnObstacleToPool(ObstacleBase obs)
+        {
+            if (obs == null) return;
+            _activePooledObstacles.Remove(obs);
+            obs.ResetForPool();
+            obs.gameObject.SetActive(false);
+            if (!_obstaclePool.Contains(obs))
+            {
+                _obstaclePool.Enqueue(obs);
+            }
         }
 
         public void StartSpawning()
@@ -73,6 +146,7 @@ namespace FallingDodger.Patterns
             _isSpawning = true;
             _spawnCoroutine = StartCoroutine(SpawnRoutine());
             _hazardCoroutine = StartCoroutine(HazardRoutine());
+            _coinCoroutine = StartCoroutine(GoldCoinSpawnRoutine());
         }
 
         public void StopSpawning()
@@ -88,15 +162,59 @@ namespace FallingDodger.Patterns
                 StopCoroutine(_hazardCoroutine);
                 _hazardCoroutine = null;
             }
+            if (_coinCoroutine != null)
+            {
+                StopCoroutine(_coinCoroutine);
+                _coinCoroutine = null;
+            }
             StopAllCoroutines();
+        }
+
+        /// <summary>
+        /// 웨이브 중 주기적으로 필드 골드 코인 낙하 (능동적 이동 유도 & 초반 성장 체감 개선)
+        /// </summary>
+        private IEnumerator GoldCoinSpawnRoutine()
+        {
+            yield return new WaitForSeconds(3.2f);
+            while (_isSpawning)
+            {
+                Vector2 spawnPos = ScreenBounds.GetRandomTopSpawnPosition(spawnOffsetY: 1.0f, paddingX: 1.0f);
+                GameObject coinObj = new GameObject("Field_GoldCoin");
+                coinObj.transform.position = spawnPos;
+                GoldCoinPickup pickup = coinObj.AddComponent<GoldCoinPickup>();
+                int coinValue = 15 + (_currentStage - 1) * 5; // 1단계 15G ~ 4단계 30G
+                pickup.Initialize(coinValue, 3.4f);
+
+                yield return new WaitForSeconds(4.8f);
+            }
         }
 
         public void ClearAllObstacles()
         {
+            // 풀 소속 활성 운석은 파괴하지 않고 풀로 안전 반환
+            if (_activePooledObstacles.Count > 0)
+            {
+                ObstacleBase[] activeSnapshot = new ObstacleBase[_activePooledObstacles.Count];
+                _activePooledObstacles.CopyTo(activeSnapshot);
+                foreach (var pooled in activeSnapshot)
+                {
+                    if (pooled != null) ReturnObstacleToPool(pooled);
+                }
+            }
+
+            // 비풀(보스 탄막 등) 활성 장애물은 기존대로 정리
             ObstacleBase[] existing = FindObjectsByType<ObstacleBase>(FindObjectsSortMode.None);
             foreach (var obs in existing)
             {
-                if (obs != null) Destroy(obs.gameObject);
+                if (obs == null) continue;
+                if (obs.IsPooled)
+                {
+                    ReturnObstacleToPool(obs);
+                }
+                else
+                {
+                    Destroy(obs.gameObject);
+                }
             }
 
             // 기믹 오브젝트 제거
@@ -108,6 +226,10 @@ namespace FallingDodger.Patterns
                 if (h != null) Destroy(h.gameObject);
             foreach (var h in FindObjectsByType<LaserGridHazard>(FindObjectsSortMode.None))
                 if (h != null) Destroy(h.gameObject);
+
+            // 남아있는 필드 골드 코인 제거
+            foreach (var c in FindObjectsByType<GoldCoinPickup>(FindObjectsSortMode.None))
+                if (c != null) Destroy(c.gameObject);
 
             // 남아있는 경고 마커 제거
             GameObject[] warnings = GameObject.FindGameObjectsWithTag("Respawn");
@@ -485,37 +607,42 @@ namespace FallingDodger.Patterns
 
         private GameObject CreateObstacleInstance(Vector2 position, Vector2 direction, float speed)
         {
-            GameObject obj;
+            ObstacleBase obstacle = null;
 
-            if (_obstaclePrefab != null)
+            while (_obstaclePool.Count > 0 && obstacle == null)
             {
-                obj = Instantiate(_obstaclePrefab, position, Quaternion.identity);
+                obstacle = _obstaclePool.Dequeue();
             }
-            else
+
+            if (obstacle == null)
             {
-                obj = new GameObject("FallingMeteor");
-                obj.transform.position = position;
+                obstacle = CreatePooledObstacleShell();
+            }
 
-                SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = 5;
+            obstacle.ResetForPool();
+            GameObject obj = obstacle.gameObject;
+            obj.transform.position = position;
+            obj.SetActive(true);
 
-                if (_meteorSprites != null && _meteorSprites.Count > 0)
+            if (_obstaclePrefab == null && _meteorSprites != null && _meteorSprites.Count > 0)
+            {
+                SpriteRenderer sr = obj.GetComponent<SpriteRenderer>();
+                if (sr != null)
                 {
-                    sr.sprite = _meteorSprites[Random.Range(0, _meteorSprites.Count)];
+                    Sprite chosen = _meteorSprites[Random.Range(0, _meteorSprites.Count)];
+                    sr.sprite = chosen;
+                    sr.color = Color.white;
+
+                    CircleCollider2D col = obj.GetComponent<CircleCollider2D>();
+                    if (col != null && chosen != null)
+                    {
+                        col.radius = Mathf.Max(chosen.bounds.extents.x, chosen.bounds.extents.y) * 0.85f;
+                    }
                 }
-
-                CircleCollider2D col = obj.AddComponent<CircleCollider2D>();
-                col.isTrigger = true;
-
-                obj.AddComponent<FallingObstacle>();
-                obj.tag = "Obstacle";
             }
 
-            ObstacleBase obstacle = obj.GetComponent<ObstacleBase>();
-            if (obstacle != null)
-            {
-                obstacle.Initialize(direction, speed, damage: 1);
-            }
+            obstacle.Initialize(direction, speed, damage: 1);
+            _activePooledObstacles.Add(obstacle);
 
             return obj;
         }

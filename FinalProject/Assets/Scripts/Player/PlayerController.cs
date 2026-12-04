@@ -84,6 +84,21 @@ namespace FallingDodger.Player
             _rb.constraints = RigidbodyConstraints2D.FreezeRotation;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
+            // 탄막 회피 공정성 보정: 날개 끝까지 감싸는 PolygonCollider2D 대신 콕핏 중심 소형 CircleCollider2D 사용
+            PolygonCollider2D polyCol = GetComponent<PolygonCollider2D>();
+            if (polyCol != null)
+            {
+                polyCol.enabled = false;
+            }
+            CircleCollider2D coreCol = GetComponent<CircleCollider2D>();
+            if (coreCol == null)
+            {
+                coreCol = gameObject.AddComponent<CircleCollider2D>();
+            }
+            coreCol.isTrigger = false;
+            coreCol.radius = 0.28f;
+            coreCol.offset = Vector2.zero;
+
             // 기준 바닥 Y좌표 캐싱 (-2.0보다 높은 비정상 위치일 경우 -3.5로 기본 보정)
             _baselineY = transform.position.y;
             if (_baselineY > -2.0f) _baselineY = -3.5f;

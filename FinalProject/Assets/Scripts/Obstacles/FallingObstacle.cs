@@ -18,6 +18,13 @@ namespace FallingDodger.Obstacles
             _rotationSpeed = Random.Range(-90f, 90f);
         }
 
+        public override void Initialize(Vector2 direction, float speed, int damage = 1)
+        {
+            base.Initialize(direction, speed, damage);
+            // 오브젝트 풀에서 재사용될 때마다 새로운 자전 속도를 부여
+            _rotationSpeed = Random.Range(-90f, 90f);
+        }
+
         protected override void Update()
         {
             base.Update();

@@ -123,20 +123,22 @@ namespace FallingDodger.Audio
             ApplyVolumes();
         }
 
-        private void LoadVolumeSettings()
+        public void LoadVolumeSettings()
         {
-            _masterVolume = PlayerPrefs.GetFloat(PREFS_MASTER_VOL, 1.0f);
-            _bgmVolume = PlayerPrefs.GetFloat(PREFS_BGM_VOL, 0.7f);
-            _sfxVolume = PlayerPrefs.GetFloat(PREFS_SFX_VOL, 0.85f);
+            var dto = FallingDodger.Core.SaveDataManager.Data;
+            _masterVolume = dto.masterVolume;
+            _bgmVolume = dto.bgmVolume;
+            _sfxVolume = dto.sfxVolume;
             ApplyVolumes();
         }
 
         public void SaveVolumeSettings()
         {
-            PlayerPrefs.SetFloat(PREFS_MASTER_VOL, _masterVolume);
-            PlayerPrefs.SetFloat(PREFS_BGM_VOL, _bgmVolume);
-            PlayerPrefs.SetFloat(PREFS_SFX_VOL, _sfxVolume);
-            PlayerPrefs.Save();
+            var dto = FallingDodger.Core.SaveDataManager.Data;
+            dto.masterVolume = _masterVolume;
+            dto.bgmVolume = _bgmVolume;
+            dto.sfxVolume = _sfxVolume;
+            FallingDodger.Core.SaveDataManager.Save();
         }
 
         private void ApplyVolumes()
