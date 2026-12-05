@@ -255,6 +255,22 @@ namespace FallingDodger.EditorTools
             sbm.AutoAssignEditorSprites();
         }
 
+        [MenuItem("Tools/Falling Dodger/🚀 앱 아이콘 자동 적용 (Apply App Icon)", false, 15)]
+        public static void ApplyAppIcon()
+        {
+            Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Sprites/AppIcon.png");
+            if (icon == null)
+            {
+                EditorUtility.DisplayDialog("오류", "Assets/Sprites/AppIcon.png 파일을 찾을 수 없습니다.", "확인");
+                return;
+            }
+
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new Texture2D[] { icon }, IconKind.Any);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[GameSceneSetupEditor] AppIcon.png를 PlayerSettings Default Icon으로 적용 완료!");
+            EditorUtility.DisplayDialog("적용 완료", "AppIcon.png가 게임 기본 실행 아이콘(Default Icon)으로 적용되었습니다.\n이제 Windows 빌드를 진행하면 .exe 아이콘에 바로 반영됩니다.", "확인");
+        }
+
         [MenuItem("Tools/Falling Dodger/🗑️ 게임 저장 데이터 초기화 (Reset Save Data)", false, 20)]
         public static void ResetGameSaveData()
         {
